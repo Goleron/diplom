@@ -1,0 +1,14 @@
+{
+  "name": "pharmacy-crm",
+  "private": true,
+  "scripts": {
+    "dev:logic": "cd services/logic && npm run dev",
+    "dev:api": "cd services/api && npm run dev",
+    "dev:web": "cd services/web && npm run dev",
+    "build:logic": "cd services/logic && npm run build",
+    "build:api": "cd services/api && npm run build",
+    "build:web": "cd services/web && npm run build",
+    "start:logic": "cd services/logic && npm start",
+    "start:api": "cd services/api && npm start"
+  }
+}

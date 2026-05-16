@@ -1,0 +1,3343 @@
+{
+  "exported_at": "2026-04-19T21:26:32.475Z",
+  "version": 1,
+  "data": {
+    "roles": [
+      {
+        "id": 1,
+        "slug": "admin",
+        "name": "Администратор",
+        "description": "Полный доступ",
+        "created_at": "2026-02-09T19:30:56.525Z"
+      },
+      {
+        "id": 2,
+        "slug": "manager",
+        "name": "Менеджер",
+        "description": "Управление аптеками, закупками, отчёты",
+        "created_at": "2026-02-09T19:30:56.525Z"
+      },
+      {
+        "id": 3,
+        "slug": "pharmacist",
+        "name": "Фармацевт",
+        "description": "Продажи, касса, смена в аптеке",
+        "created_at": "2026-02-09T19:30:56.525Z"
+      },
+      {
+        "id": 4,
+        "slug": "provisor",
+        "name": "Провизор",
+        "description": "Провизор аптеки",
+        "created_at": "2026-02-09T19:30:56.525Z"
+      },
+      {
+        "id": 5,
+        "slug": "senior_provisor",
+        "name": "Старший провизор",
+        "description": "Провизор с расширенными правами в аптеке",
+        "created_at": "2026-02-18T14:47:28.242Z"
+      },
+      {
+        "id": 6,
+        "slug": "cashier",
+        "name": "Кассир",
+        "description": "Касса, продажи в рамках смены",
+        "created_at": "2026-02-18T14:47:28.242Z"
+      },
+      {
+        "id": 7,
+        "slug": "rga",
+        "name": "РГА (руководитель группы аптек)",
+        "description": "Управление группой аптек, смены, отчёты по группе",
+        "created_at": "2026-02-18T14:47:28.242Z"
+      },
+      {
+        "id": 8,
+        "slug": "analyst",
+        "name": "Аналитик",
+        "description": "Отчёты, аналитика, графики",
+        "created_at": "2026-02-19T19:04:00.109Z"
+      }
+    ],
+    "users": [
+      {
+        "id": "1",
+        "email": "admin@pharmacy.local",
+        "full_name": "Администратор",
+        "role_id": 1,
+        "is_active": true,
+        "created_at": "2026-02-17T17:55:10.825Z",
+        "updated_at": "2026-04-19T21:23:04.436Z"
+      },
+      {
+        "id": "2",
+        "email": "manager@pharmacy.local",
+        "full_name": "Иванова Мария Сергеевна",
+        "role_id": 2,
+        "is_active": true,
+        "created_at": "2026-02-18T14:56:53.751Z",
+        "updated_at": "2026-02-18T17:37:50.144Z"
+      },
+      {
+        "id": "3",
+        "email": "pharmacist@pharmacy.local",
+        "full_name": "Смирнова Анна Петровна",
+        "role_id": 3,
+        "is_active": true,
+        "created_at": "2026-02-18T14:56:53.751Z",
+        "updated_at": "2026-02-18T17:03:29.510Z"
+      },
+      {
+        "id": "4",
+        "email": "provisor@pharmacy.local",
+        "full_name": "Козлов Дмитрий Александрович",
+        "role_id": 4,
+        "is_active": true,
+        "created_at": "2026-02-18T14:56:53.751Z",
+        "updated_at": "2026-02-18T20:32:34.520Z"
+      },
+      {
+        "id": "5",
+        "email": "senior@pharmacy.local",
+        "full_name": "Волкова Елена Викторовна",
+        "role_id": 5,
+        "is_active": true,
+        "created_at": "2026-02-18T14:56:53.751Z",
+        "updated_at": "2026-02-18T20:18:19.722Z"
+      },
+      {
+        "id": "6",
+        "email": "rga@pharmacy.local",
+        "full_name": "Новиков Сергей Иванович",
+        "role_id": 7,
+        "is_active": true,
+        "created_at": "2026-02-18T14:56:53.751Z",
+        "updated_at": "2026-02-19T19:33:26.600Z"
+      },
+      {
+        "id": "7",
+        "email": "cashier@pharmacy.local",
+        "full_name": "Петрова Ольга Николаевна",
+        "role_id": 6,
+        "is_active": true,
+        "created_at": "2026-02-18T14:56:53.751Z",
+        "updated_at": "2026-02-18T19:36:52.366Z"
+      },
+      {
+        "id": "8",
+        "email": "analyst@pharmacy.local",
+        "full_name": "Петров Алексей Иванович",
+        "role_id": 8,
+        "is_active": true,
+        "created_at": "2026-02-19T19:04:00.109Z",
+        "updated_at": "2026-02-24T06:49:46.885Z"
+      }
+    ],
+    "pharmacies": [
+      {
+        "id": "1",
+        "name": "Аптека №1 Центральнаz",
+        "address": "ул. Ленина, 10",
+        "city": "Москва",
+        "phone": "+7 (495) 111-22-33",
+        "status": "active",
+        "working_hours": "8:00–22:00",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-04-19T21:23:40.864Z"
+      },
+      {
+        "id": "2",
+        "name": "Аптека №2 Южная",
+        "address": "пр. Мира, 45",
+        "city": "Москва",
+        "phone": "+7 (495) 222-33-44",
+        "status": "active",
+        "working_hours": "9:00–21:00",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      },
+      {
+        "id": "3",
+        "name": "Аптека №3 Северная",
+        "address": "ул. Гагарина, 7",
+        "city": "Санкт-Петербург",
+        "phone": "+7 (812) 333-44-55",
+        "status": "active",
+        "working_hours": "8:00–20:00",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      }
+    ],
+    "products": [
+      {
+        "id": "1",
+        "name": "Парацетамол 500мг №20",
+        "barcode": "4607011411234",
+        "unit": "упак.",
+        "default_price": "89.90",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      },
+      {
+        "id": "2",
+        "name": "Ибупрофен 200мг №20",
+        "barcode": "4607011411235",
+        "unit": "упак.",
+        "default_price": "120.00",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      },
+      {
+        "id": "3",
+        "name": "Аспирин кардио 100мг №28",
+        "barcode": "4607011411236",
+        "unit": "упак.",
+        "default_price": "185.50",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      },
+      {
+        "id": "4",
+        "name": "Но-шпа 40мг №24",
+        "barcode": "4607011411237",
+        "unit": "упак.",
+        "default_price": "245.00",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      },
+      {
+        "id": "5",
+        "name": "Активированный уголь №11",
+        "barcode": "4607011411238",
+        "unit": "уп.",
+        "default_price": "45.00",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-04-19T21:24:10.668Z"
+      },
+      {
+        "id": "6",
+        "name": "Називин 0,05% 10мл",
+        "barcode": "4607011411239",
+        "unit": "фл.",
+        "default_price": "156.00",
+        "created_at": "2026-02-19T19:04:17.104Z",
+        "updated_at": "2026-02-19T19:30:10.226Z"
+      },
+      {
+        "id": "7",
+        "name": "Нурофен 200мг №20",
+        "barcode": "4607011411240",
+        "unit": "упак.",
+        "default_price": "198.00",
+        "created_at": "2026-02-19T19:04:17.104Z",
+        "updated_at": "2026-02-19T19:04:17.104Z"
+      },
+      {
+        "id": "8",
+        "name": "Смекта №10",
+        "barcode": "4607011411241",
+        "unit": "уп.",
+        "default_price": "142.00",
+        "created_at": "2026-02-19T19:04:17.104Z",
+        "updated_at": "2026-02-19T19:04:17.104Z"
+      },
+      {
+        "id": "9",
+        "name": "Линекс №16",
+        "barcode": "4607011411242",
+        "unit": "капс.",
+        "default_price": "289.00",
+        "created_at": "2026-02-19T19:04:17.104Z",
+        "updated_at": "2026-02-19T19:04:17.104Z"
+      }
+    ],
+    "clients": [
+      {
+        "id": "1",
+        "full_name": "Дал Дал Ушел",
+        "phone": "+7 999 111-22-33",
+        "email": "dhsjkfhjkhfiuhuihfreui@mail.com",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-18T17:10:17.764Z"
+      },
+      {
+        "id": "2",
+        "full_name": "Синдзи Икари Гендеров",
+        "phone": "+7 999 222-33-44",
+        "email": "gjijehdjkvfh@jfekcjlksdz.ru",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-18T17:11:18.843Z"
+      },
+      {
+        "id": "3",
+        "full_name": "Карамурза Джек Лолкекович ",
+        "phone": "+799999999999",
+        "email": "iduoi@mail.ru",
+        "created_at": "2026-02-18T17:09:30.703Z",
+        "updated_at": "2026-02-18T17:09:30.703Z"
+      },
+      {
+        "id": "4",
+        "full_name": "Сидорова Елена Викторовна",
+        "phone": "+7 999 444-55-66",
+        "email": "sidorova@example.com",
+        "created_at": "2026-02-19T19:04:17.104Z",
+        "updated_at": "2026-02-19T19:04:17.104Z"
+      },
+      {
+        "id": "5",
+        "full_name": "Николаев Олег Петрович",
+        "phone": "+7 999 555-66-77",
+        "email": null,
+        "created_at": "2026-02-19T19:04:17.104Z",
+        "updated_at": "2026-02-19T19:04:17.104Z"
+      },
+      {
+        "id": "6",
+        "full_name": "Федорова Татьяна Ивановна",
+        "phone": "+7 999 666-77-88",
+        "email": "fedorova@mail.ru",
+        "created_at": "2026-02-19T19:04:17.104Z",
+        "updated_at": "2026-02-19T19:04:17.104Z"
+      },
+      {
+        "id": "7",
+        "full_name": "Морозов Андрей Сергеевич",
+        "phone": "+7 999 777-88-99",
+        "email": "morozov@example.com",
+        "created_at": "2026-02-19T19:04:17.104Z",
+        "updated_at": "2026-02-19T19:04:17.104Z"
+      },
+      {
+        "id": "8",
+        "full_name": "Волков Наталья Александровна",
+        "phone": "+7 999 888-99-00",
+        "email": null,
+        "created_at": "2026-02-19T19:04:17.104Z",
+        "updated_at": "2026-04-19T21:24:42.874Z"
+      },
+      {
+        "id": "9",
+        "full_name": "Демо CRM (продажи для отчётов)",
+        "phone": "+70000000001",
+        "email": null,
+        "created_at": "2026-04-19T20:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      }
+    ],
+    "employees": [
+      {
+        "id": "1",
+        "full_name": "Смирнова Анна Петровна",
+        "role_slug": "pharmacist",
+        "phone": "+7 999 333-11-11",
+        "is_active": true,
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-17T18:28:42.118Z",
+        "user_id": null
+      },
+      {
+        "id": "2",
+        "full_name": "Козлов Дмитрий Андреевич",
+        "role_slug": "provisor",
+        "phone": "+7 999 333-22-22",
+        "is_active": true,
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-17T18:28:42.118Z",
+        "user_id": null
+      },
+      {
+        "id": "3",
+        "full_name": "Руководителев Павел Геннадьевич",
+        "role_slug": "rga",
+        "phone": "+7 999 555-00-00",
+        "is_active": true,
+        "created_at": "2026-02-18T16:38:15.249Z",
+        "updated_at": "2026-02-18T16:38:15.249Z",
+        "user_id": null
+      },
+      {
+        "id": "4",
+        "full_name": "Кассирова Ирина Олеговна",
+        "role_slug": "cashier",
+        "phone": "+7 999 444-00-00",
+        "is_active": true,
+        "created_at": "2026-02-18T16:38:15.249Z",
+        "updated_at": "2026-02-18T16:38:15.249Z",
+        "user_id": null
+      }
+    ],
+    "pharmacy_employees": [
+      {
+        "pharmacy_id": "1",
+        "employee_id": "1"
+      },
+      {
+        "pharmacy_id": "1",
+        "employee_id": "2"
+      },
+      {
+        "pharmacy_id": "1",
+        "employee_id": "3"
+      },
+      {
+        "pharmacy_id": "1",
+        "employee_id": "4"
+      },
+      {
+        "pharmacy_id": "2",
+        "employee_id": "1"
+      },
+      {
+        "pharmacy_id": "2",
+        "employee_id": "2"
+      },
+      {
+        "pharmacy_id": "2",
+        "employee_id": "3"
+      },
+      {
+        "pharmacy_id": "2",
+        "employee_id": "4"
+      },
+      {
+        "pharmacy_id": "3",
+        "employee_id": "2"
+      }
+    ],
+    "suppliers": [
+      {
+        "id": "1",
+        "name": "ООО ФармаСнаб",
+        "inn": "7707123456",
+        "phone": "+7 (495) 111-00-00",
+        "contact_name": "Иванов С.И.",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      },
+      {
+        "id": "2",
+        "name": "ЗАО МедТех",
+        "inn": "7715987654",
+        "phone": "+7 (495) 222-00-00",
+        "contact_name": "Петрова М.А.",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      }
+    ],
+    "orders": [
+      {
+        "id": "1",
+        "pharmacy_id": "1",
+        "client_id": "1",
+        "user_id": "1",
+        "total": "4945.00",
+        "status": "cancelled",
+        "created_at": "2026-02-18T12:24:27.810Z",
+        "updated_at": "2026-02-18T17:04:31.598Z"
+      },
+      {
+        "id": "2",
+        "pharmacy_id": "1",
+        "client_id": "1",
+        "user_id": "1",
+        "total": "840.00",
+        "status": "cancelled",
+        "created_at": "2026-02-18T14:32:10.204Z",
+        "updated_at": "2026-02-18T17:04:26.196Z"
+      },
+      {
+        "id": "3",
+        "pharmacy_id": "1",
+        "client_id": "1",
+        "user_id": "2",
+        "total": "405.00",
+        "status": "completed",
+        "created_at": "2026-02-18T17:05:49.719Z",
+        "updated_at": "2026-02-18T17:05:49.719Z"
+      },
+      {
+        "id": "4",
+        "pharmacy_id": "2",
+        "client_id": "2",
+        "user_id": "2",
+        "total": "899.00",
+        "status": "completed",
+        "created_at": "2026-02-18T17:06:22.991Z",
+        "updated_at": "2026-02-18T17:06:22.991Z"
+      },
+      {
+        "id": "5",
+        "pharmacy_id": "2",
+        "client_id": "2",
+        "user_id": "2",
+        "total": "2597.00",
+        "status": "completed",
+        "created_at": "2026-02-18T17:06:44.505Z",
+        "updated_at": "2026-02-18T17:06:44.505Z"
+      },
+      {
+        "id": "6",
+        "pharmacy_id": "1",
+        "client_id": "1",
+        "user_id": "2",
+        "total": "45.00",
+        "status": "completed",
+        "created_at": "2026-02-18T17:07:28.221Z",
+        "updated_at": "2026-02-18T17:07:28.221Z"
+      },
+      {
+        "id": "7",
+        "pharmacy_id": "2",
+        "client_id": "2",
+        "user_id": "2",
+        "total": "2205.00",
+        "status": "completed",
+        "created_at": "2026-02-18T17:07:45.231Z",
+        "updated_at": "2026-02-18T17:07:45.231Z"
+      },
+      {
+        "id": "8",
+        "pharmacy_id": "3",
+        "client_id": "1",
+        "user_id": "2",
+        "total": "185.50",
+        "status": "completed",
+        "created_at": "2026-02-18T17:08:00.522Z",
+        "updated_at": "2026-02-18T17:08:00.522Z"
+      },
+      {
+        "id": "11",
+        "pharmacy_id": "1",
+        "client_id": null,
+        "user_id": "1",
+        "total": "45.00",
+        "status": "completed",
+        "created_at": "2026-02-24T07:15:35.057Z",
+        "updated_at": "2026-02-24T07:15:35.057Z"
+      },
+      {
+        "id": "12",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "933.50",
+        "status": "completed",
+        "created_at": "2026-04-09T19:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "13",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "2690.40",
+        "status": "completed",
+        "created_at": "2026-03-30T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "14",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1590.00",
+        "status": "completed",
+        "created_at": "2026-03-20T17:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "15",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "2277.00",
+        "status": "completed",
+        "created_at": "2026-03-10T16:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "16",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "2134.40",
+        "status": "completed",
+        "created_at": "2026-02-28T20:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "17",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "735.00",
+        "status": "completed",
+        "created_at": "2026-04-11T19:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "18",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "2090.90",
+        "status": "completed",
+        "created_at": "2026-04-01T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "19",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "3478.00",
+        "status": "completed",
+        "created_at": "2026-03-22T17:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "20",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "554.00",
+        "status": "completed",
+        "created_at": "2026-03-12T16:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "21",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "2030.60",
+        "status": "completed",
+        "created_at": "2026-03-02T20:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "22",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1636.00",
+        "status": "completed",
+        "created_at": "2026-03-25T19:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "23",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1026.00",
+        "status": "completed",
+        "created_at": "2026-03-15T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "24",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "2394.80",
+        "status": "completed",
+        "created_at": "2026-03-05T17:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "25",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1802.00",
+        "status": "completed",
+        "created_at": "2026-04-16T16:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "26",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "497.50",
+        "status": "completed",
+        "created_at": "2026-04-06T20:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "27",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1757.00",
+        "status": "completed",
+        "created_at": "2026-03-27T19:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "28",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1751.50",
+        "status": "completed",
+        "created_at": "2026-03-17T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "29",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1031.20",
+        "status": "completed",
+        "created_at": "2026-03-07T17:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "30",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1104.00",
+        "status": "completed",
+        "created_at": "2026-04-18T16:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "31",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1430.80",
+        "status": "completed",
+        "created_at": "2026-04-08T20:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "32",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1094.60",
+        "status": "completed",
+        "created_at": "2026-03-29T19:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "33",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "989.00",
+        "status": "completed",
+        "created_at": "2026-02-28T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "34",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "3256.90",
+        "status": "completed",
+        "created_at": "2026-04-11T17:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "35",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1131.00",
+        "status": "completed",
+        "created_at": "2026-04-01T16:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "36",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "933.50",
+        "status": "completed",
+        "created_at": "2026-03-22T20:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "37",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "2690.40",
+        "status": "completed",
+        "created_at": "2026-03-12T19:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "38",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1590.00",
+        "status": "completed",
+        "created_at": "2026-03-02T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "39",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "2277.00",
+        "status": "completed",
+        "created_at": "2026-04-13T17:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "40",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "2134.40",
+        "status": "completed",
+        "created_at": "2026-04-03T16:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "41",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "735.00",
+        "status": "completed",
+        "created_at": "2026-03-24T20:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "42",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "2090.90",
+        "status": "completed",
+        "created_at": "2026-03-14T19:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "43",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "3478.00",
+        "status": "completed",
+        "created_at": "2026-03-04T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "44",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "554.00",
+        "status": "completed",
+        "created_at": "2026-03-27T17:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "45",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "2030.60",
+        "status": "completed",
+        "created_at": "2026-03-17T16:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "46",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1636.00",
+        "status": "completed",
+        "created_at": "2026-03-07T20:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "47",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1026.00",
+        "status": "completed",
+        "created_at": "2026-04-18T19:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "48",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "2394.80",
+        "status": "completed",
+        "created_at": "2026-04-08T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "49",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1802.00",
+        "status": "completed",
+        "created_at": "2026-03-29T17:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "50",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "497.50",
+        "status": "completed",
+        "created_at": "2026-03-19T16:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "51",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1757.00",
+        "status": "completed",
+        "created_at": "2026-03-09T20:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "52",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1751.50",
+        "status": "completed",
+        "created_at": "2026-02-27T19:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "53",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1031.20",
+        "status": "completed",
+        "created_at": "2026-04-10T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "54",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1104.00",
+        "status": "completed",
+        "created_at": "2026-03-31T17:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "55",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1430.80",
+        "status": "completed",
+        "created_at": "2026-03-02T16:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "56",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1094.60",
+        "status": "completed",
+        "created_at": "2026-04-13T20:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "57",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "989.00",
+        "status": "completed",
+        "created_at": "2026-04-03T19:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "58",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "3256.90",
+        "status": "completed",
+        "created_at": "2026-03-24T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "59",
+        "pharmacy_id": "1",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1131.00",
+        "status": "completed",
+        "created_at": "2026-03-14T17:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "60",
+        "pharmacy_id": "2",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "915.00",
+        "status": "completed",
+        "created_at": "2026-04-13T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "61",
+        "pharmacy_id": "2",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1756.00",
+        "status": "completed",
+        "created_at": "2026-04-07T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "62",
+        "pharmacy_id": "2",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1596.40",
+        "status": "completed",
+        "created_at": "2026-04-01T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "63",
+        "pharmacy_id": "2",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "120.00",
+        "status": "completed",
+        "created_at": "2026-03-26T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "64",
+        "pharmacy_id": "2",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "625.00",
+        "status": "completed",
+        "created_at": "2026-03-20T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "65",
+        "pharmacy_id": "2",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1970.00",
+        "status": "completed",
+        "created_at": "2026-03-14T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "66",
+        "pharmacy_id": "2",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1508.50",
+        "status": "completed",
+        "created_at": "2026-03-15T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "67",
+        "pharmacy_id": "2",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "600.00",
+        "status": "completed",
+        "created_at": "2026-04-18T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "68",
+        "pharmacy_id": "2",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "335.00",
+        "status": "completed",
+        "created_at": "2026-04-12T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "69",
+        "pharmacy_id": "2",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1474.00",
+        "status": "completed",
+        "created_at": "2026-04-06T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "70",
+        "pharmacy_id": "2",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1571.10",
+        "status": "completed",
+        "created_at": "2026-03-31T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "71",
+        "pharmacy_id": "2",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "480.00",
+        "status": "completed",
+        "created_at": "2026-03-25T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "72",
+        "pharmacy_id": "2",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1270.00",
+        "status": "completed",
+        "created_at": "2026-03-19T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "73",
+        "pharmacy_id": "2",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "978.00",
+        "status": "completed",
+        "created_at": "2026-03-20T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "74",
+        "pharmacy_id": "2",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1961.20",
+        "status": "completed",
+        "created_at": "2026-03-14T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "75",
+        "pharmacy_id": "2",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "360.00",
+        "status": "completed",
+        "created_at": "2026-04-17T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "76",
+        "pharmacy_id": "2",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1205.00",
+        "status": "completed",
+        "created_at": "2026-04-11T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "77",
+        "pharmacy_id": "2",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1262.00",
+        "status": "completed",
+        "created_at": "2026-04-05T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "78",
+        "pharmacy_id": "2",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1423.80",
+        "status": "completed",
+        "created_at": "2026-03-30T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "79",
+        "pharmacy_id": "2",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "240.00",
+        "status": "completed",
+        "created_at": "2026-03-24T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "80",
+        "pharmacy_id": "2",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "915.00",
+        "status": "completed",
+        "created_at": "2026-03-25T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      },
+      {
+        "id": "81",
+        "pharmacy_id": "2",
+        "client_id": "9",
+        "user_id": "1",
+        "total": "1756.00",
+        "status": "completed",
+        "created_at": "2026-03-19T18:27:57.770Z",
+        "updated_at": "2026-04-19T20:27:57.770Z"
+      }
+    ],
+    "order_items": [
+      {
+        "id": "1",
+        "order_id": "1",
+        "product_id": "5",
+        "quantity": 10,
+        "price": "45.00"
+      },
+      {
+        "id": "2",
+        "order_id": "1",
+        "product_id": "1",
+        "quantity": 50,
+        "price": "89.90"
+      },
+      {
+        "id": "3",
+        "order_id": "2",
+        "product_id": "2",
+        "quantity": 7,
+        "price": "120.00"
+      },
+      {
+        "id": "4",
+        "order_id": "3",
+        "product_id": "5",
+        "quantity": 9,
+        "price": "45.00"
+      },
+      {
+        "id": "5",
+        "order_id": "4",
+        "product_id": "1",
+        "quantity": 10,
+        "price": "89.90"
+      },
+      {
+        "id": "6",
+        "order_id": "5",
+        "product_id": "3",
+        "quantity": 14,
+        "price": "185.50"
+      },
+      {
+        "id": "7",
+        "order_id": "6",
+        "product_id": "5",
+        "quantity": 1,
+        "price": "45.00"
+      },
+      {
+        "id": "8",
+        "order_id": "7",
+        "product_id": "4",
+        "quantity": 9,
+        "price": "245.00"
+      },
+      {
+        "id": "9",
+        "order_id": "8",
+        "product_id": "3",
+        "quantity": 1,
+        "price": "185.50"
+      },
+      {
+        "id": "10",
+        "order_id": "11",
+        "product_id": "5",
+        "quantity": 1,
+        "price": "45.00"
+      },
+      {
+        "id": "11",
+        "order_id": "12",
+        "product_id": "5",
+        "quantity": 4,
+        "price": "45.00"
+      },
+      {
+        "id": "12",
+        "order_id": "12",
+        "product_id": "8",
+        "quantity": 4,
+        "price": "142.00"
+      },
+      {
+        "id": "13",
+        "order_id": "12",
+        "product_id": "3",
+        "quantity": 1,
+        "price": "185.50"
+      },
+      {
+        "id": "14",
+        "order_id": "13",
+        "product_id": "6",
+        "quantity": 4,
+        "price": "156.00"
+      },
+      {
+        "id": "15",
+        "order_id": "13",
+        "product_id": "1",
+        "quantity": 6,
+        "price": "89.90"
+      },
+      {
+        "id": "16",
+        "order_id": "13",
+        "product_id": "4",
+        "quantity": 3,
+        "price": "245.00"
+      },
+      {
+        "id": "17",
+        "order_id": "13",
+        "product_id": "7",
+        "quantity": 4,
+        "price": "198.00"
+      },
+      {
+        "id": "18",
+        "order_id": "14",
+        "product_id": "7",
+        "quantity": 5,
+        "price": "198.00"
+      },
+      {
+        "id": "19",
+        "order_id": "14",
+        "product_id": "2",
+        "quantity": 5,
+        "price": "120.00"
+      },
+      {
+        "id": "20",
+        "order_id": "15",
+        "product_id": "8",
+        "quantity": 6,
+        "price": "142.00"
+      },
+      {
+        "id": "21",
+        "order_id": "15",
+        "product_id": "3",
+        "quantity": 6,
+        "price": "185.50"
+      },
+      {
+        "id": "22",
+        "order_id": "15",
+        "product_id": "6",
+        "quantity": 2,
+        "price": "156.00"
+      },
+      {
+        "id": "23",
+        "order_id": "16",
+        "product_id": "1",
+        "quantity": 6,
+        "price": "89.90"
+      },
+      {
+        "id": "24",
+        "order_id": "16",
+        "product_id": "4",
+        "quantity": 1,
+        "price": "245.00"
+      },
+      {
+        "id": "25",
+        "order_id": "16",
+        "product_id": "7",
+        "quantity": 5,
+        "price": "198.00"
+      },
+      {
+        "id": "26",
+        "order_id": "16",
+        "product_id": "2",
+        "quantity": 3,
+        "price": "120.00"
+      },
+      {
+        "id": "27",
+        "order_id": "17",
+        "product_id": "2",
+        "quantity": 5,
+        "price": "120.00"
+      },
+      {
+        "id": "28",
+        "order_id": "17",
+        "product_id": "5",
+        "quantity": 3,
+        "price": "45.00"
+      },
+      {
+        "id": "29",
+        "order_id": "18",
+        "product_id": "3",
+        "quantity": 5,
+        "price": "185.50"
+      },
+      {
+        "id": "30",
+        "order_id": "18",
+        "product_id": "6",
+        "quantity": 4,
+        "price": "156.00"
+      },
+      {
+        "id": "31",
+        "order_id": "18",
+        "product_id": "1",
+        "quantity": 6,
+        "price": "89.90"
+      },
+      {
+        "id": "32",
+        "order_id": "19",
+        "product_id": "4",
+        "quantity": 5,
+        "price": "245.00"
+      },
+      {
+        "id": "33",
+        "order_id": "19",
+        "product_id": "7",
+        "quantity": 6,
+        "price": "198.00"
+      },
+      {
+        "id": "34",
+        "order_id": "19",
+        "product_id": "2",
+        "quantity": 7,
+        "price": "120.00"
+      },
+      {
+        "id": "35",
+        "order_id": "19",
+        "product_id": "5",
+        "quantity": 5,
+        "price": "45.00"
+      },
+      {
+        "id": "36",
+        "order_id": "20",
+        "product_id": "5",
+        "quantity": 6,
+        "price": "45.00"
+      },
+      {
+        "id": "37",
+        "order_id": "20",
+        "product_id": "8",
+        "quantity": 2,
+        "price": "142.00"
+      },
+      {
+        "id": "38",
+        "order_id": "21",
+        "product_id": "6",
+        "quantity": 6,
+        "price": "156.00"
+      },
+      {
+        "id": "39",
+        "order_id": "21",
+        "product_id": "1",
+        "quantity": 4,
+        "price": "89.90"
+      },
+      {
+        "id": "40",
+        "order_id": "21",
+        "product_id": "4",
+        "quantity": 3,
+        "price": "245.00"
+      },
+      {
+        "id": "41",
+        "order_id": "22",
+        "product_id": "7",
+        "quantity": 1,
+        "price": "198.00"
+      },
+      {
+        "id": "42",
+        "order_id": "22",
+        "product_id": "2",
+        "quantity": 5,
+        "price": "120.00"
+      },
+      {
+        "id": "43",
+        "order_id": "22",
+        "product_id": "5",
+        "quantity": 6,
+        "price": "45.00"
+      },
+      {
+        "id": "44",
+        "order_id": "22",
+        "product_id": "8",
+        "quantity": 4,
+        "price": "142.00"
+      },
+      {
+        "id": "45",
+        "order_id": "23",
+        "product_id": "8",
+        "quantity": 2,
+        "price": "142.00"
+      },
+      {
+        "id": "46",
+        "order_id": "23",
+        "product_id": "3",
+        "quantity": 4,
+        "price": "185.50"
+      },
+      {
+        "id": "47",
+        "order_id": "24",
+        "product_id": "1",
+        "quantity": 2,
+        "price": "89.90"
+      },
+      {
+        "id": "48",
+        "order_id": "24",
+        "product_id": "4",
+        "quantity": 5,
+        "price": "245.00"
+      },
+      {
+        "id": "49",
+        "order_id": "24",
+        "product_id": "7",
+        "quantity": 5,
+        "price": "198.00"
+      },
+      {
+        "id": "50",
+        "order_id": "25",
+        "product_id": "2",
+        "quantity": 3,
+        "price": "120.00"
+      },
+      {
+        "id": "51",
+        "order_id": "25",
+        "product_id": "5",
+        "quantity": 1,
+        "price": "45.00"
+      },
+      {
+        "id": "52",
+        "order_id": "25",
+        "product_id": "8",
+        "quantity": 2,
+        "price": "142.00"
+      },
+      {
+        "id": "53",
+        "order_id": "25",
+        "product_id": "3",
+        "quantity": 6,
+        "price": "185.50"
+      },
+      {
+        "id": "54",
+        "order_id": "26",
+        "product_id": "3",
+        "quantity": 1,
+        "price": "185.50"
+      },
+      {
+        "id": "55",
+        "order_id": "26",
+        "product_id": "6",
+        "quantity": 2,
+        "price": "156.00"
+      },
+      {
+        "id": "56",
+        "order_id": "27",
+        "product_id": "4",
+        "quantity": 1,
+        "price": "245.00"
+      },
+      {
+        "id": "57",
+        "order_id": "27",
+        "product_id": "7",
+        "quantity": 4,
+        "price": "198.00"
+      },
+      {
+        "id": "58",
+        "order_id": "27",
+        "product_id": "2",
+        "quantity": 6,
+        "price": "120.00"
+      },
+      {
+        "id": "59",
+        "order_id": "28",
+        "product_id": "5",
+        "quantity": 2,
+        "price": "45.00"
+      },
+      {
+        "id": "60",
+        "order_id": "28",
+        "product_id": "8",
+        "quantity": 6,
+        "price": "142.00"
+      },
+      {
+        "id": "61",
+        "order_id": "28",
+        "product_id": "3",
+        "quantity": 1,
+        "price": "185.50"
+      },
+      {
+        "id": "62",
+        "order_id": "28",
+        "product_id": "6",
+        "quantity": 4,
+        "price": "156.00"
+      },
+      {
+        "id": "63",
+        "order_id": "29",
+        "product_id": "6",
+        "quantity": 2,
+        "price": "156.00"
+      },
+      {
+        "id": "64",
+        "order_id": "29",
+        "product_id": "1",
+        "quantity": 8,
+        "price": "89.90"
+      },
+      {
+        "id": "65",
+        "order_id": "30",
+        "product_id": "7",
+        "quantity": 3,
+        "price": "198.00"
+      },
+      {
+        "id": "66",
+        "order_id": "30",
+        "product_id": "2",
+        "quantity": 2,
+        "price": "120.00"
+      },
+      {
+        "id": "67",
+        "order_id": "30",
+        "product_id": "5",
+        "quantity": 6,
+        "price": "45.00"
+      },
+      {
+        "id": "68",
+        "order_id": "31",
+        "product_id": "8",
+        "quantity": 4,
+        "price": "142.00"
+      },
+      {
+        "id": "69",
+        "order_id": "31",
+        "product_id": "3",
+        "quantity": 2,
+        "price": "185.50"
+      },
+      {
+        "id": "70",
+        "order_id": "31",
+        "product_id": "6",
+        "quantity": 2,
+        "price": "156.00"
+      },
+      {
+        "id": "71",
+        "order_id": "31",
+        "product_id": "1",
+        "quantity": 2,
+        "price": "89.90"
+      },
+      {
+        "id": "72",
+        "order_id": "32",
+        "product_id": "1",
+        "quantity": 4,
+        "price": "89.90"
+      },
+      {
+        "id": "73",
+        "order_id": "32",
+        "product_id": "4",
+        "quantity": 3,
+        "price": "245.00"
+      },
+      {
+        "id": "74",
+        "order_id": "33",
+        "product_id": "2",
+        "quantity": 4,
+        "price": "120.00"
+      },
+      {
+        "id": "75",
+        "order_id": "33",
+        "product_id": "5",
+        "quantity": 5,
+        "price": "45.00"
+      },
+      {
+        "id": "76",
+        "order_id": "33",
+        "product_id": "8",
+        "quantity": 2,
+        "price": "142.00"
+      },
+      {
+        "id": "77",
+        "order_id": "34",
+        "product_id": "3",
+        "quantity": 3,
+        "price": "185.50"
+      },
+      {
+        "id": "78",
+        "order_id": "34",
+        "product_id": "6",
+        "quantity": 6,
+        "price": "156.00"
+      },
+      {
+        "id": "79",
+        "order_id": "34",
+        "product_id": "1",
+        "quantity": 6,
+        "price": "89.90"
+      },
+      {
+        "id": "80",
+        "order_id": "34",
+        "product_id": "4",
+        "quantity": 5,
+        "price": "245.00"
+      },
+      {
+        "id": "81",
+        "order_id": "35",
+        "product_id": "4",
+        "quantity": 3,
+        "price": "245.00"
+      },
+      {
+        "id": "82",
+        "order_id": "35",
+        "product_id": "7",
+        "quantity": 2,
+        "price": "198.00"
+      },
+      {
+        "id": "83",
+        "order_id": "36",
+        "product_id": "5",
+        "quantity": 4,
+        "price": "45.00"
+      },
+      {
+        "id": "84",
+        "order_id": "36",
+        "product_id": "8",
+        "quantity": 4,
+        "price": "142.00"
+      },
+      {
+        "id": "85",
+        "order_id": "36",
+        "product_id": "3",
+        "quantity": 1,
+        "price": "185.50"
+      },
+      {
+        "id": "86",
+        "order_id": "37",
+        "product_id": "6",
+        "quantity": 4,
+        "price": "156.00"
+      },
+      {
+        "id": "87",
+        "order_id": "37",
+        "product_id": "1",
+        "quantity": 6,
+        "price": "89.90"
+      },
+      {
+        "id": "88",
+        "order_id": "37",
+        "product_id": "4",
+        "quantity": 3,
+        "price": "245.00"
+      },
+      {
+        "id": "89",
+        "order_id": "37",
+        "product_id": "7",
+        "quantity": 4,
+        "price": "198.00"
+      },
+      {
+        "id": "90",
+        "order_id": "38",
+        "product_id": "7",
+        "quantity": 5,
+        "price": "198.00"
+      },
+      {
+        "id": "91",
+        "order_id": "38",
+        "product_id": "2",
+        "quantity": 5,
+        "price": "120.00"
+      },
+      {
+        "id": "92",
+        "order_id": "39",
+        "product_id": "8",
+        "quantity": 6,
+        "price": "142.00"
+      },
+      {
+        "id": "93",
+        "order_id": "39",
+        "product_id": "3",
+        "quantity": 6,
+        "price": "185.50"
+      },
+      {
+        "id": "94",
+        "order_id": "39",
+        "product_id": "6",
+        "quantity": 2,
+        "price": "156.00"
+      },
+      {
+        "id": "95",
+        "order_id": "40",
+        "product_id": "1",
+        "quantity": 6,
+        "price": "89.90"
+      },
+      {
+        "id": "96",
+        "order_id": "40",
+        "product_id": "4",
+        "quantity": 1,
+        "price": "245.00"
+      },
+      {
+        "id": "97",
+        "order_id": "40",
+        "product_id": "7",
+        "quantity": 5,
+        "price": "198.00"
+      },
+      {
+        "id": "98",
+        "order_id": "40",
+        "product_id": "2",
+        "quantity": 3,
+        "price": "120.00"
+      },
+      {
+        "id": "99",
+        "order_id": "41",
+        "product_id": "2",
+        "quantity": 5,
+        "price": "120.00"
+      },
+      {
+        "id": "100",
+        "order_id": "41",
+        "product_id": "5",
+        "quantity": 3,
+        "price": "45.00"
+      },
+      {
+        "id": "101",
+        "order_id": "42",
+        "product_id": "3",
+        "quantity": 5,
+        "price": "185.50"
+      },
+      {
+        "id": "102",
+        "order_id": "42",
+        "product_id": "6",
+        "quantity": 4,
+        "price": "156.00"
+      },
+      {
+        "id": "103",
+        "order_id": "42",
+        "product_id": "1",
+        "quantity": 6,
+        "price": "89.90"
+      },
+      {
+        "id": "104",
+        "order_id": "43",
+        "product_id": "4",
+        "quantity": 5,
+        "price": "245.00"
+      },
+      {
+        "id": "105",
+        "order_id": "43",
+        "product_id": "7",
+        "quantity": 6,
+        "price": "198.00"
+      },
+      {
+        "id": "106",
+        "order_id": "43",
+        "product_id": "2",
+        "quantity": 7,
+        "price": "120.00"
+      },
+      {
+        "id": "107",
+        "order_id": "43",
+        "product_id": "5",
+        "quantity": 5,
+        "price": "45.00"
+      },
+      {
+        "id": "108",
+        "order_id": "44",
+        "product_id": "5",
+        "quantity": 6,
+        "price": "45.00"
+      },
+      {
+        "id": "109",
+        "order_id": "44",
+        "product_id": "8",
+        "quantity": 2,
+        "price": "142.00"
+      },
+      {
+        "id": "110",
+        "order_id": "45",
+        "product_id": "6",
+        "quantity": 6,
+        "price": "156.00"
+      },
+      {
+        "id": "111",
+        "order_id": "45",
+        "product_id": "1",
+        "quantity": 4,
+        "price": "89.90"
+      },
+      {
+        "id": "112",
+        "order_id": "45",
+        "product_id": "4",
+        "quantity": 3,
+        "price": "245.00"
+      },
+      {
+        "id": "113",
+        "order_id": "46",
+        "product_id": "7",
+        "quantity": 1,
+        "price": "198.00"
+      },
+      {
+        "id": "114",
+        "order_id": "46",
+        "product_id": "2",
+        "quantity": 5,
+        "price": "120.00"
+      },
+      {
+        "id": "115",
+        "order_id": "46",
+        "product_id": "5",
+        "quantity": 6,
+        "price": "45.00"
+      },
+      {
+        "id": "116",
+        "order_id": "46",
+        "product_id": "8",
+        "quantity": 4,
+        "price": "142.00"
+      },
+      {
+        "id": "117",
+        "order_id": "47",
+        "product_id": "8",
+        "quantity": 2,
+        "price": "142.00"
+      },
+      {
+        "id": "118",
+        "order_id": "47",
+        "product_id": "3",
+        "quantity": 4,
+        "price": "185.50"
+      },
+      {
+        "id": "119",
+        "order_id": "48",
+        "product_id": "1",
+        "quantity": 2,
+        "price": "89.90"
+      },
+      {
+        "id": "120",
+        "order_id": "48",
+        "product_id": "4",
+        "quantity": 5,
+        "price": "245.00"
+      },
+      {
+        "id": "121",
+        "order_id": "48",
+        "product_id": "7",
+        "quantity": 5,
+        "price": "198.00"
+      },
+      {
+        "id": "122",
+        "order_id": "49",
+        "product_id": "2",
+        "quantity": 3,
+        "price": "120.00"
+      },
+      {
+        "id": "123",
+        "order_id": "49",
+        "product_id": "5",
+        "quantity": 1,
+        "price": "45.00"
+      },
+      {
+        "id": "124",
+        "order_id": "49",
+        "product_id": "8",
+        "quantity": 2,
+        "price": "142.00"
+      },
+      {
+        "id": "125",
+        "order_id": "49",
+        "product_id": "3",
+        "quantity": 6,
+        "price": "185.50"
+      },
+      {
+        "id": "126",
+        "order_id": "50",
+        "product_id": "3",
+        "quantity": 1,
+        "price": "185.50"
+      },
+      {
+        "id": "127",
+        "order_id": "50",
+        "product_id": "6",
+        "quantity": 2,
+        "price": "156.00"
+      },
+      {
+        "id": "128",
+        "order_id": "51",
+        "product_id": "4",
+        "quantity": 1,
+        "price": "245.00"
+      },
+      {
+        "id": "129",
+        "order_id": "51",
+        "product_id": "7",
+        "quantity": 4,
+        "price": "198.00"
+      },
+      {
+        "id": "130",
+        "order_id": "51",
+        "product_id": "2",
+        "quantity": 6,
+        "price": "120.00"
+      },
+      {
+        "id": "131",
+        "order_id": "52",
+        "product_id": "5",
+        "quantity": 2,
+        "price": "45.00"
+      },
+      {
+        "id": "132",
+        "order_id": "52",
+        "product_id": "8",
+        "quantity": 6,
+        "price": "142.00"
+      },
+      {
+        "id": "133",
+        "order_id": "52",
+        "product_id": "3",
+        "quantity": 1,
+        "price": "185.50"
+      },
+      {
+        "id": "134",
+        "order_id": "52",
+        "product_id": "6",
+        "quantity": 4,
+        "price": "156.00"
+      },
+      {
+        "id": "135",
+        "order_id": "53",
+        "product_id": "6",
+        "quantity": 2,
+        "price": "156.00"
+      },
+      {
+        "id": "136",
+        "order_id": "53",
+        "product_id": "1",
+        "quantity": 8,
+        "price": "89.90"
+      },
+      {
+        "id": "137",
+        "order_id": "54",
+        "product_id": "7",
+        "quantity": 3,
+        "price": "198.00"
+      },
+      {
+        "id": "138",
+        "order_id": "54",
+        "product_id": "2",
+        "quantity": 2,
+        "price": "120.00"
+      },
+      {
+        "id": "139",
+        "order_id": "54",
+        "product_id": "5",
+        "quantity": 6,
+        "price": "45.00"
+      },
+      {
+        "id": "140",
+        "order_id": "55",
+        "product_id": "8",
+        "quantity": 4,
+        "price": "142.00"
+      },
+      {
+        "id": "141",
+        "order_id": "55",
+        "product_id": "3",
+        "quantity": 2,
+        "price": "185.50"
+      },
+      {
+        "id": "142",
+        "order_id": "55",
+        "product_id": "6",
+        "quantity": 2,
+        "price": "156.00"
+      },
+      {
+        "id": "143",
+        "order_id": "55",
+        "product_id": "1",
+        "quantity": 2,
+        "price": "89.90"
+      },
+      {
+        "id": "144",
+        "order_id": "56",
+        "product_id": "1",
+        "quantity": 4,
+        "price": "89.90"
+      },
+      {
+        "id": "145",
+        "order_id": "56",
+        "product_id": "4",
+        "quantity": 3,
+        "price": "245.00"
+      },
+      {
+        "id": "146",
+        "order_id": "57",
+        "product_id": "2",
+        "quantity": 4,
+        "price": "120.00"
+      },
+      {
+        "id": "147",
+        "order_id": "57",
+        "product_id": "5",
+        "quantity": 5,
+        "price": "45.00"
+      },
+      {
+        "id": "148",
+        "order_id": "57",
+        "product_id": "8",
+        "quantity": 2,
+        "price": "142.00"
+      },
+      {
+        "id": "149",
+        "order_id": "58",
+        "product_id": "3",
+        "quantity": 3,
+        "price": "185.50"
+      },
+      {
+        "id": "150",
+        "order_id": "58",
+        "product_id": "6",
+        "quantity": 6,
+        "price": "156.00"
+      },
+      {
+        "id": "151",
+        "order_id": "58",
+        "product_id": "1",
+        "quantity": 6,
+        "price": "89.90"
+      },
+      {
+        "id": "152",
+        "order_id": "58",
+        "product_id": "4",
+        "quantity": 5,
+        "price": "245.00"
+      },
+      {
+        "id": "153",
+        "order_id": "59",
+        "product_id": "4",
+        "quantity": 3,
+        "price": "245.00"
+      },
+      {
+        "id": "154",
+        "order_id": "59",
+        "product_id": "7",
+        "quantity": 2,
+        "price": "198.00"
+      },
+      {
+        "id": "155",
+        "order_id": "60",
+        "product_id": "4",
+        "quantity": 3,
+        "price": "245.00"
+      },
+      {
+        "id": "156",
+        "order_id": "60",
+        "product_id": "5",
+        "quantity": 4,
+        "price": "45.00"
+      },
+      {
+        "id": "157",
+        "order_id": "61",
+        "product_id": "6",
+        "quantity": 4,
+        "price": "156.00"
+      },
+      {
+        "id": "158",
+        "order_id": "61",
+        "product_id": "7",
+        "quantity": 5,
+        "price": "198.00"
+      },
+      {
+        "id": "159",
+        "order_id": "61",
+        "product_id": "8",
+        "quantity": 1,
+        "price": "142.00"
+      },
+      {
+        "id": "160",
+        "order_id": "62",
+        "product_id": "8",
+        "quantity": 5,
+        "price": "142.00"
+      },
+      {
+        "id": "161",
+        "order_id": "62",
+        "product_id": "1",
+        "quantity": 1,
+        "price": "89.90"
+      },
+      {
+        "id": "162",
+        "order_id": "62",
+        "product_id": "2",
+        "quantity": 2,
+        "price": "120.00"
+      },
+      {
+        "id": "163",
+        "order_id": "62",
+        "product_id": "3",
+        "quantity": 3,
+        "price": "185.50"
+      },
+      {
+        "id": "164",
+        "order_id": "63",
+        "product_id": "2",
+        "quantity": 1,
+        "price": "120.00"
+      },
+      {
+        "id": "165",
+        "order_id": "64",
+        "product_id": "4",
+        "quantity": 2,
+        "price": "245.00"
+      },
+      {
+        "id": "166",
+        "order_id": "64",
+        "product_id": "5",
+        "quantity": 3,
+        "price": "45.00"
+      },
+      {
+        "id": "167",
+        "order_id": "65",
+        "product_id": "6",
+        "quantity": 3,
+        "price": "156.00"
+      },
+      {
+        "id": "168",
+        "order_id": "65",
+        "product_id": "7",
+        "quantity": 4,
+        "price": "198.00"
+      },
+      {
+        "id": "169",
+        "order_id": "65",
+        "product_id": "8",
+        "quantity": 5,
+        "price": "142.00"
+      },
+      {
+        "id": "170",
+        "order_id": "66",
+        "product_id": "8",
+        "quantity": 4,
+        "price": "142.00"
+      },
+      {
+        "id": "171",
+        "order_id": "66",
+        "product_id": "1",
+        "quantity": 5,
+        "price": "89.90"
+      },
+      {
+        "id": "172",
+        "order_id": "66",
+        "product_id": "2",
+        "quantity": 1,
+        "price": "120.00"
+      },
+      {
+        "id": "173",
+        "order_id": "66",
+        "product_id": "3",
+        "quantity": 2,
+        "price": "185.50"
+      },
+      {
+        "id": "174",
+        "order_id": "67",
+        "product_id": "2",
+        "quantity": 5,
+        "price": "120.00"
+      },
+      {
+        "id": "175",
+        "order_id": "68",
+        "product_id": "4",
+        "quantity": 1,
+        "price": "245.00"
+      },
+      {
+        "id": "176",
+        "order_id": "68",
+        "product_id": "5",
+        "quantity": 2,
+        "price": "45.00"
+      },
+      {
+        "id": "177",
+        "order_id": "69",
+        "product_id": "6",
+        "quantity": 2,
+        "price": "156.00"
+      },
+      {
+        "id": "178",
+        "order_id": "69",
+        "product_id": "7",
+        "quantity": 3,
+        "price": "198.00"
+      },
+      {
+        "id": "179",
+        "order_id": "69",
+        "product_id": "8",
+        "quantity": 4,
+        "price": "142.00"
+      },
+      {
+        "id": "180",
+        "order_id": "70",
+        "product_id": "8",
+        "quantity": 3,
+        "price": "142.00"
+      },
+      {
+        "id": "181",
+        "order_id": "70",
+        "product_id": "1",
+        "quantity": 4,
+        "price": "89.90"
+      },
+      {
+        "id": "182",
+        "order_id": "70",
+        "product_id": "2",
+        "quantity": 5,
+        "price": "120.00"
+      },
+      {
+        "id": "183",
+        "order_id": "70",
+        "product_id": "3",
+        "quantity": 1,
+        "price": "185.50"
+      },
+      {
+        "id": "184",
+        "order_id": "71",
+        "product_id": "2",
+        "quantity": 4,
+        "price": "120.00"
+      },
+      {
+        "id": "185",
+        "order_id": "72",
+        "product_id": "4",
+        "quantity": 5,
+        "price": "245.00"
+      },
+      {
+        "id": "186",
+        "order_id": "72",
+        "product_id": "5",
+        "quantity": 1,
+        "price": "45.00"
+      },
+      {
+        "id": "187",
+        "order_id": "73",
+        "product_id": "6",
+        "quantity": 1,
+        "price": "156.00"
+      },
+      {
+        "id": "188",
+        "order_id": "73",
+        "product_id": "7",
+        "quantity": 2,
+        "price": "198.00"
+      },
+      {
+        "id": "189",
+        "order_id": "73",
+        "product_id": "8",
+        "quantity": 3,
+        "price": "142.00"
+      },
+      {
+        "id": "190",
+        "order_id": "74",
+        "product_id": "8",
+        "quantity": 2,
+        "price": "142.00"
+      },
+      {
+        "id": "191",
+        "order_id": "74",
+        "product_id": "1",
+        "quantity": 3,
+        "price": "89.90"
+      },
+      {
+        "id": "192",
+        "order_id": "74",
+        "product_id": "2",
+        "quantity": 4,
+        "price": "120.00"
+      },
+      {
+        "id": "193",
+        "order_id": "74",
+        "product_id": "3",
+        "quantity": 5,
+        "price": "185.50"
+      },
+      {
+        "id": "194",
+        "order_id": "75",
+        "product_id": "2",
+        "quantity": 3,
+        "price": "120.00"
+      },
+      {
+        "id": "195",
+        "order_id": "76",
+        "product_id": "4",
+        "quantity": 4,
+        "price": "245.00"
+      },
+      {
+        "id": "196",
+        "order_id": "76",
+        "product_id": "5",
+        "quantity": 5,
+        "price": "45.00"
+      },
+      {
+        "id": "197",
+        "order_id": "77",
+        "product_id": "6",
+        "quantity": 5,
+        "price": "156.00"
+      },
+      {
+        "id": "198",
+        "order_id": "77",
+        "product_id": "7",
+        "quantity": 1,
+        "price": "198.00"
+      },
+      {
+        "id": "199",
+        "order_id": "77",
+        "product_id": "8",
+        "quantity": 2,
+        "price": "142.00"
+      },
+      {
+        "id": "200",
+        "order_id": "78",
+        "product_id": "8",
+        "quantity": 1,
+        "price": "142.00"
+      },
+      {
+        "id": "201",
+        "order_id": "78",
+        "product_id": "1",
+        "quantity": 2,
+        "price": "89.90"
+      },
+      {
+        "id": "202",
+        "order_id": "78",
+        "product_id": "2",
+        "quantity": 3,
+        "price": "120.00"
+      },
+      {
+        "id": "203",
+        "order_id": "78",
+        "product_id": "3",
+        "quantity": 4,
+        "price": "185.50"
+      },
+      {
+        "id": "204",
+        "order_id": "79",
+        "product_id": "2",
+        "quantity": 2,
+        "price": "120.00"
+      },
+      {
+        "id": "205",
+        "order_id": "80",
+        "product_id": "4",
+        "quantity": 3,
+        "price": "245.00"
+      },
+      {
+        "id": "206",
+        "order_id": "80",
+        "product_id": "5",
+        "quantity": 4,
+        "price": "45.00"
+      },
+      {
+        "id": "207",
+        "order_id": "81",
+        "product_id": "6",
+        "quantity": 4,
+        "price": "156.00"
+      },
+      {
+        "id": "208",
+        "order_id": "81",
+        "product_id": "7",
+        "quantity": 5,
+        "price": "198.00"
+      },
+      {
+        "id": "209",
+        "order_id": "81",
+        "product_id": "8",
+        "quantity": 1,
+        "price": "142.00"
+      }
+    ],
+    "purchase_orders": [
+      {
+        "id": "1",
+        "supplier_id": "1",
+        "order_date": "2026-02-12T21:00:00.000Z",
+        "total": "39540.00",
+        "status": "delivered",
+        "created_at": "2026-02-18T16:38:15.249Z",
+        "updated_at": "2026-02-18T16:38:15.249Z"
+      },
+      {
+        "id": "2",
+        "supplier_id": "1",
+        "order_date": "2026-02-17T21:00:00.000Z",
+        "total": "14500.00",
+        "status": "confirmed",
+        "created_at": "2026-02-18T16:38:15.249Z",
+        "updated_at": "2026-02-18T16:38:15.249Z"
+      },
+      {
+        "id": "3",
+        "supplier_id": "2",
+        "order_date": "2026-02-17T21:00:00.000Z",
+        "total": "209.90",
+        "status": "confirmed",
+        "created_at": "2026-02-18T17:11:47.710Z",
+        "updated_at": "2026-02-18T17:13:15.832Z"
+      },
+      {
+        "id": "4",
+        "supplier_id": "2",
+        "order_date": "2026-02-23T21:00:00.000Z",
+        "total": "28900.00",
+        "status": "confirmed",
+        "created_at": "2026-02-24T07:23:22.004Z",
+        "updated_at": "2026-04-19T21:13:12.600Z"
+      }
+    ],
+    "purchase_order_items": [
+      {
+        "id": "1",
+        "purchase_order_id": "1",
+        "product_id": "1",
+        "quantity": 100,
+        "price": "89.90"
+      },
+      {
+        "id": "2",
+        "purchase_order_id": "1",
+        "product_id": "2",
+        "quantity": 100,
+        "price": "120.00"
+      },
+      {
+        "id": "3",
+        "purchase_order_id": "1",
+        "product_id": "3",
+        "quantity": 100,
+        "price": "185.50"
+      },
+      {
+        "id": "4",
+        "purchase_order_id": "2",
+        "product_id": "4",
+        "quantity": 50,
+        "price": "245.00"
+      },
+      {
+        "id": "5",
+        "purchase_order_id": "2",
+        "product_id": "5",
+        "quantity": 50,
+        "price": "45.00"
+      },
+      {
+        "id": "6",
+        "purchase_order_id": "3",
+        "product_id": "2",
+        "quantity": 1,
+        "price": "120.00"
+      },
+      {
+        "id": "7",
+        "purchase_order_id": "3",
+        "product_id": "1",
+        "quantity": 1,
+        "price": "89.90"
+      },
+      {
+        "id": "8",
+        "purchase_order_id": "4",
+        "product_id": "9",
+        "quantity": 100,
+        "price": "289.00"
+      }
+    ],
+    "deliveries": [
+      {
+        "id": "1",
+        "purchase_order_id": "1",
+        "received_at": "2026-02-15T16:38:15.249Z",
+        "status": "received",
+        "created_at": "2026-02-18T16:38:15.249Z",
+        "pharmacy_id": "1"
+      },
+      {
+        "id": "2",
+        "purchase_order_id": "2",
+        "received_at": "2026-02-19T19:55:30.717Z",
+        "status": "received",
+        "created_at": "2026-02-18T16:38:15.249Z",
+        "pharmacy_id": "2"
+      },
+      {
+        "id": "3",
+        "purchase_order_id": "2",
+        "received_at": "2026-02-23T13:33:30.906Z",
+        "status": "received",
+        "created_at": "2026-02-18T16:38:15.249Z",
+        "pharmacy_id": "1"
+      }
+    ],
+    "shifts": [
+      {
+        "id": "1",
+        "pharmacy_id": "1",
+        "started_at": "2026-02-18T12:25:01.350Z",
+        "ended_at": "2026-02-19T19:55:49.224Z",
+        "created_at": "2026-02-18T12:25:01.352Z"
+      },
+      {
+        "id": "2",
+        "pharmacy_id": "1",
+        "started_at": "2026-02-17T05:00:00.000Z",
+        "ended_at": "2026-02-17T17:00:00.000Z",
+        "created_at": "2026-02-18T16:38:15.249Z"
+      }
+    ],
+    "shift_employees": [
+      {
+        "id": "3",
+        "shift_id": "1",
+        "employee_id": "2",
+        "started_at": "2026-02-18T16:38:15.249Z",
+        "left_at": null
+      },
+      {
+        "id": "5",
+        "shift_id": "1",
+        "employee_id": "3",
+        "started_at": "2026-02-18T17:12:17.097Z",
+        "left_at": null
+      },
+      {
+        "id": "4",
+        "shift_id": "1",
+        "employee_id": "4",
+        "started_at": "2026-02-18T17:03:56.139Z",
+        "left_at": null
+      },
+      {
+        "id": "2",
+        "shift_id": "2",
+        "employee_id": "1",
+        "started_at": "2026-02-17T05:00:00.000Z",
+        "left_at": "2026-02-17T17:00:00.000Z"
+      },
+      {
+        "id": "1",
+        "shift_id": "2",
+        "employee_id": "2",
+        "started_at": "2026-02-17T05:00:00.000Z",
+        "left_at": "2026-02-17T17:00:00.000Z"
+      }
+    ],
+    "encashments": [
+      {
+        "id": "1",
+        "pharmacy_id": "1",
+        "user_id": "1",
+        "amount": "1000.00",
+        "comment": "test",
+        "created_at": "2026-02-18T12:25:16.940Z"
+      },
+      {
+        "id": "2",
+        "pharmacy_id": "2",
+        "user_id": "1",
+        "amount": "19000.00",
+        "comment": "Тестовая инкассация",
+        "created_at": "2026-02-18T16:38:15.249Z"
+      },
+      {
+        "id": "3",
+        "pharmacy_id": "3",
+        "user_id": "1",
+        "amount": "21000.00",
+        "comment": "Тестовая инкассация",
+        "created_at": "2026-02-18T16:38:15.249Z"
+      },
+      {
+        "id": "4",
+        "pharmacy_id": "1",
+        "user_id": "1",
+        "amount": "12000.00",
+        "comment": "Инкассация за прошлую неделю",
+        "created_at": "2026-02-18T16:38:15.249Z"
+      },
+      {
+        "id": "5",
+        "pharmacy_id": "1",
+        "user_id": "2",
+        "amount": "10000.00",
+        "comment": "приколы",
+        "created_at": "2026-02-18T17:39:31.652Z"
+      },
+      {
+        "id": "6",
+        "pharmacy_id": "3",
+        "user_id": "1",
+        "amount": "4000.00",
+        "comment": "попытка инкассации ",
+        "created_at": "2026-02-19T19:20:18.436Z"
+      }
+    ],
+    "inventory_snapshots": [
+      {
+        "id": "1",
+        "pharmacy_id": "1",
+        "created_at": "2026-02-18T08:36:14.857Z",
+        "created_by": "1",
+        "applied_at": null
+      }
+    ],
+    "inventory_snapshot_items": [
+      {
+        "id": "1",
+        "snapshot_id": "1",
+        "product_id": "1",
+        "system_qty": 61,
+        "fact_qty": 62
+      },
+      {
+        "id": "2",
+        "snapshot_id": "1",
+        "product_id": "2",
+        "system_qty": 62,
+        "fact_qty": 62
+      },
+      {
+        "id": "3",
+        "snapshot_id": "1",
+        "product_id": "3",
+        "system_qty": 63,
+        "fact_qty": 63
+      },
+      {
+        "id": "4",
+        "snapshot_id": "1",
+        "product_id": "4",
+        "system_qty": 64,
+        "fact_qty": 61
+      },
+      {
+        "id": "5",
+        "snapshot_id": "1",
+        "product_id": "5",
+        "system_qty": 65,
+        "fact_qty": 15
+      }
+    ],
+    "pharmacy_product_balance": [
+      {
+        "pharmacy_id": "1",
+        "product_id": "1",
+        "quantity": 61,
+        "shelf": "A5",
+        "updated_at": "2026-04-19T20:20:31.352Z"
+      },
+      {
+        "pharmacy_id": "1",
+        "product_id": "2",
+        "quantity": 62,
+        "shelf": "A4",
+        "updated_at": "2026-04-19T20:20:31.352Z"
+      },
+      {
+        "pharmacy_id": "1",
+        "product_id": "3",
+        "quantity": 63,
+        "shelf": "A3",
+        "updated_at": "2026-04-19T20:20:31.352Z"
+      },
+      {
+        "pharmacy_id": "1",
+        "product_id": "4",
+        "quantity": 114,
+        "shelf": "A1",
+        "updated_at": "2026-04-19T20:20:31.352Z"
+      },
+      {
+        "pharmacy_id": "1",
+        "product_id": "5",
+        "quantity": 104,
+        "shelf": "A2",
+        "updated_at": "2026-04-19T20:20:31.352Z"
+      },
+      {
+        "pharmacy_id": "2",
+        "product_id": "1",
+        "quantity": 61,
+        "shelf": "A4",
+        "updated_at": "2026-04-19T20:20:31.352Z"
+      },
+      {
+        "pharmacy_id": "2",
+        "product_id": "2",
+        "quantity": 72,
+        "shelf": "A3",
+        "updated_at": "2026-04-19T20:20:31.352Z"
+      },
+      {
+        "pharmacy_id": "2",
+        "product_id": "3",
+        "quantity": 59,
+        "shelf": "A5",
+        "updated_at": "2026-04-19T20:20:31.352Z"
+      },
+      {
+        "pharmacy_id": "2",
+        "product_id": "4",
+        "quantity": 115,
+        "shelf": "A2",
+        "updated_at": "2026-04-19T20:20:31.352Z"
+      },
+      {
+        "pharmacy_id": "2",
+        "product_id": "5",
+        "quantity": 125,
+        "shelf": "A1",
+        "updated_at": "2026-04-19T20:20:31.352Z"
+      },
+      {
+        "pharmacy_id": "3",
+        "product_id": "1",
+        "quantity": 81,
+        "shelf": "A5",
+        "updated_at": "2026-04-19T20:20:31.352Z"
+      },
+      {
+        "pharmacy_id": "3",
+        "product_id": "2",
+        "quantity": 82,
+        "shelf": "A3",
+        "updated_at": "2026-04-19T20:20:31.352Z"
+      },
+      {
+        "pharmacy_id": "3",
+        "product_id": "3",
+        "quantity": 82,
+        "shelf": "A4",
+        "updated_at": "2026-04-19T20:20:31.352Z"
+      },
+      {
+        "pharmacy_id": "3",
+        "product_id": "4",
+        "quantity": 84,
+        "shelf": "A2",
+        "updated_at": "2026-04-19T20:20:31.352Z"
+      },
+      {
+        "pharmacy_id": "3",
+        "product_id": "5",
+        "quantity": 85,
+        "shelf": "A1",
+        "updated_at": "2026-04-19T20:20:31.352Z"
+      }
+    ],
+    "pharmacy_plans": [
+      {
+        "id": "1",
+        "pharmacy_id": "1",
+        "year": 2026,
+        "month": 4,
+        "plan_amount": "1000000.00",
+        "created_at": "2026-04-19T21:22:02.791Z",
+        "updated_at": "2026-04-19T21:23:57.349Z"
+      }
+    ],
+    "warehouse_slots": [
+      {
+        "id": "1",
+        "pharmacy_id": "1",
+        "code": "A1",
+        "zone": "Зона A",
+        "pick_priority": 1,
+        "product_id": "4",
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:24.924Z"
+      },
+      {
+        "id": "2",
+        "pharmacy_id": "1",
+        "code": "A2",
+        "zone": "Зона A",
+        "pick_priority": 2,
+        "product_id": "5",
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:24.924Z"
+      },
+      {
+        "id": "3",
+        "pharmacy_id": "1",
+        "code": "A3",
+        "zone": "Зона A",
+        "pick_priority": 3,
+        "product_id": "3",
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:24.924Z"
+      },
+      {
+        "id": "4",
+        "pharmacy_id": "1",
+        "code": "A4",
+        "zone": "Зона A",
+        "pick_priority": 4,
+        "product_id": "2",
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:24.924Z"
+      },
+      {
+        "id": "5",
+        "pharmacy_id": "1",
+        "code": "A5",
+        "zone": "Зона A",
+        "pick_priority": 5,
+        "product_id": "1",
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:24.924Z"
+      },
+      {
+        "id": "6",
+        "pharmacy_id": "1",
+        "code": "B1",
+        "zone": "Зона B",
+        "pick_priority": 10,
+        "product_id": null,
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:15.176Z"
+      },
+      {
+        "id": "7",
+        "pharmacy_id": "1",
+        "code": "B2",
+        "zone": "Зона B",
+        "pick_priority": 11,
+        "product_id": null,
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:15.176Z"
+      },
+      {
+        "id": "8",
+        "pharmacy_id": "1",
+        "code": "B3",
+        "zone": "Зона B",
+        "pick_priority": 12,
+        "product_id": null,
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:15.176Z"
+      },
+      {
+        "id": "9",
+        "pharmacy_id": "2",
+        "code": "A1",
+        "zone": "Зона A",
+        "pick_priority": 1,
+        "product_id": "5",
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:24.924Z"
+      },
+      {
+        "id": "10",
+        "pharmacy_id": "2",
+        "code": "A2",
+        "zone": "Зона A",
+        "pick_priority": 2,
+        "product_id": "4",
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:24.924Z"
+      },
+      {
+        "id": "11",
+        "pharmacy_id": "2",
+        "code": "A3",
+        "zone": "Зона A",
+        "pick_priority": 3,
+        "product_id": "2",
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:24.924Z"
+      },
+      {
+        "id": "12",
+        "pharmacy_id": "2",
+        "code": "A4",
+        "zone": "Зона A",
+        "pick_priority": 4,
+        "product_id": "1",
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:24.924Z"
+      },
+      {
+        "id": "13",
+        "pharmacy_id": "2",
+        "code": "A5",
+        "zone": "Зона A",
+        "pick_priority": 5,
+        "product_id": "3",
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:24.924Z"
+      },
+      {
+        "id": "14",
+        "pharmacy_id": "2",
+        "code": "B1",
+        "zone": "Зона B",
+        "pick_priority": 10,
+        "product_id": null,
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:15.176Z"
+      },
+      {
+        "id": "15",
+        "pharmacy_id": "2",
+        "code": "B2",
+        "zone": "Зона B",
+        "pick_priority": 11,
+        "product_id": null,
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:15.176Z"
+      },
+      {
+        "id": "16",
+        "pharmacy_id": "2",
+        "code": "B3",
+        "zone": "Зона B",
+        "pick_priority": 12,
+        "product_id": null,
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:15.176Z"
+      },
+      {
+        "id": "17",
+        "pharmacy_id": "3",
+        "code": "A1",
+        "zone": "Зона A",
+        "pick_priority": 1,
+        "product_id": "5",
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:24.924Z"
+      },
+      {
+        "id": "18",
+        "pharmacy_id": "3",
+        "code": "A2",
+        "zone": "Зона A",
+        "pick_priority": 2,
+        "product_id": "4",
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:24.924Z"
+      },
+      {
+        "id": "19",
+        "pharmacy_id": "3",
+        "code": "A3",
+        "zone": "Зона A",
+        "pick_priority": 3,
+        "product_id": "2",
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:24.924Z"
+      },
+      {
+        "id": "20",
+        "pharmacy_id": "3",
+        "code": "A4",
+        "zone": "Зона A",
+        "pick_priority": 4,
+        "product_id": "3",
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:24.924Z"
+      },
+      {
+        "id": "21",
+        "pharmacy_id": "3",
+        "code": "A5",
+        "zone": "Зона A",
+        "pick_priority": 5,
+        "product_id": "1",
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:24.924Z"
+      },
+      {
+        "id": "22",
+        "pharmacy_id": "3",
+        "code": "B1",
+        "zone": "Зона B",
+        "pick_priority": 10,
+        "product_id": null,
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:15.176Z"
+      },
+      {
+        "id": "23",
+        "pharmacy_id": "3",
+        "code": "B2",
+        "zone": "Зона B",
+        "pick_priority": 11,
+        "product_id": null,
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:15.176Z"
+      },
+      {
+        "id": "24",
+        "pharmacy_id": "3",
+        "code": "B3",
+        "zone": "Зона B",
+        "pick_priority": 12,
+        "product_id": null,
+        "note": null,
+        "created_at": "2026-04-19T20:20:15.176Z",
+        "updated_at": "2026-04-19T20:20:15.176Z"
+      }
+    ],
+    "warehouse_slot_events": []
+  }
+}

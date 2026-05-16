@@ -1,0 +1,13 @@
+{
+  "name": "pharmacy-crm-database",
+  "private": true,
+  "description": "Миграции и сиды БД CRM Аптека",
+  "scripts": {
+    "migrate": "node run-migrations.js",
+    "seed": "node run-seeds.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.3.1",
+    "pg": "^8.11.3"
+  }
+}

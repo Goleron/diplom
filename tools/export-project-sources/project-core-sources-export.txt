@@ -1,0 +1,5638 @@
+Ядро CRM «Аптека»: компоненты, без которых нельзя собрать типовой сценарий (вход → шлюз → логика → БД) плюс один доменный модуль (заказы) как пример.
+Примечание: Список редактируется вручную: добавьте путь в «files», затем node export-core-sources.mjs
+Корень: D:\kursach-diplom
+Манифест: D:\kursach-diplom\tools\export-project-sources\core-sources.manifest.json
+Файлов в списке: 73
+Сгенерировано: 2026-05-14T22:37:15.331Z
+================================================================================
+FILE: package.json
+================================================================================
+
+{
+  "name": "pharmacy-crm",
+  "private": true,
+  "scripts": {
+    "dev:logic": "cd services/logic && npm run dev",
+    "dev:api": "cd services/api && npm run dev",
+    "dev:web": "cd services/web && npm run dev",
+    "build:logic": "cd services/logic && npm run build",
+    "build:api": "cd services/api && npm run build",
+    "build:web": "cd services/web && npm run build",
+    "start:logic": "cd services/logic && npm start",
+    "start:api": "cd services/api && npm start"
+  }
+}
+
+
+================================================================================
+FILE: database/package.json
+================================================================================
+
+{
+  "name": "pharmacy-crm-database",
+  "private": true,
+  "description": "Миграции и сиды БД CRM Аптека",
+  "scripts": {
+    "migrate": "node run-migrations.js",
+    "seed": "node run-seeds.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.3.1",
+    "pg": "^8.11.3"
+  }
+}
+
+
+================================================================================
+FILE: database/run-migrations.js
+================================================================================
+
+#!/usr/bin/env node
+'use strict';
+
+const path = require('path');
+const fs = require('fs');
+const { Pool } = require('pg');
+
+// Загружаем .env из корня проекта или из database/
+require('dotenv').config({ path: path.join(__dirname, '..', '.env') });
+require('dotenv').config({ path: path.join(__dirname, '.env') });
+
+const DATABASE_URL = process.env.DATABASE_URL || 'postgresql://postgres:1@localhost:5432/pharmacy_crm';
+
+const SCHEMA_DIR = path.join(__dirname, 'schema');
+const MIGRATIONS_TABLE = `CREATE TABLE IF NOT EXISTS schema_migrations (
+  version VARCHAR(255) PRIMARY KEY,
+  applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+COMMENT ON TABLE schema_migrations IS 'Версии применённых миграций (скрипт database/run-migrations.js)';`;
+
+async function main() {
+  const pool = new Pool({ connectionString: DATABASE_URL });
+  const client = await pool.connect();
+
+  try {
+    await client.query(MIGRATIONS_TABLE);
+
+    const applied = await client.query('SELECT version FROM schema_migrations ORDER BY version');
+    const appliedSet = new Set(applied.rows.map((r) => r.version));
+
+    const files = fs.readdirSync(SCHEMA_DIR)
+      .filter((f) => f.endsWith('.sql'))
+      .sort();
+
+    if (files.length === 0) {
+      console.log('Нет файлов миграций в database/schema/');
+      return;
+    }
+
+    for (const file of files) {
+      if (appliedSet.has(file)) {
+        console.log('Пропуск (уже применена):', file);
+        continue;
+      }
+      const filePath = path.join(SCHEMA_DIR, file);
+      const sql = fs.readFileSync(filePath, 'utf8');
+      console.log('Применяю:', file);
+      await client.query(sql);
+      await client.query('INSERT INTO schema_migrations (version) VALUES ($1)', [file]);
+      appliedSet.add(file);
+      console.log('  OK');
+    }
+
+    console.log('Миграции применены.');
+  } finally {
+    client.release();
+    await pool.end();
+  }
+}
+
+main().catch((err) => {
+  console.error('Ошибка:', err.message);
+  process.exit(1);
+});
+
+
+================================================================================
+FILE: database/schema/001_initial.sql
+================================================================================
+
+-- =============================================================================
+-- CRM Аптека — начальная схема БД (production-ready)
+-- СУБД: PostgreSQL 14+
+-- Пароли: хранятся только в виде хеша (bcrypt/argon2 на уровне приложения)
+-- =============================================================================
+
+SET client_encoding = 'UTF8';
+
+-- -----------------------------------------------------------------------------
+-- Роли пользователей (RBAC)
+-- -----------------------------------------------------------------------------
+CREATE TABLE roles (
+    id          SMALLSERIAL PRIMARY KEY,
+    slug        VARCHAR(32)  NOT NULL UNIQUE,
+    name        VARCHAR(128) NOT NULL,
+    description TEXT,
+    created_at  TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX idx_roles_slug ON roles(slug);
+
+COMMENT ON TABLE roles IS 'Роли для разграничения прав доступа';
+
+-- -----------------------------------------------------------------------------
+-- Пользователи (авторизация: только хеш пароля, не plaintext)
+-- -----------------------------------------------------------------------------
+CREATE TABLE users (
+    id                BIGSERIAL PRIMARY KEY,
+    email             VARCHAR(255) NOT NULL,
+    password_hash     VARCHAR(255) NOT NULL,
+    full_name        VARCHAR(255) NOT NULL,
+    role_id          SMALLINT     NOT NULL REFERENCES roles(id),
+    is_active        BOOLEAN      NOT NULL DEFAULT TRUE,
+    email_confirmed_at TIMESTAMPTZ,
+    last_login_at    TIMESTAMPTZ,
+    created_at       TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at       TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    CONSTRAINT chk_email_format CHECK (email ~* '^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$')
+);
+
+CREATE UNIQUE INDEX idx_users_email ON users(LOWER(email));
+CREATE INDEX idx_users_role ON users(role_id);
+CREATE INDEX idx_users_active ON users(is_active) WHERE is_active = TRUE;
+
+COMMENT ON COLUMN users.password_hash IS 'Хранить только хеш (bcrypt/argon2). Никогда не сохранять пароль в открытом виде.';
+
+-- -----------------------------------------------------------------------------
+-- Refresh-токены (для JWT refresh, опционально)
+-- -----------------------------------------------------------------------------
+CREATE TABLE refresh_tokens (
+    id         BIGSERIAL PRIMARY KEY,
+    user_id    BIGINT      NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    token_hash VARCHAR(64) NOT NULL,
+    expires_at TIMESTAMPTZ NOT NULL,
+    revoked_at TIMESTAMPTZ,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_refresh_tokens_user ON refresh_tokens(user_id);
+CREATE INDEX idx_refresh_tokens_hash ON refresh_tokens(token_hash);
+CREATE INDEX idx_refresh_tokens_expires ON refresh_tokens(expires_at) WHERE revoked_at IS NULL;
+
+-- -----------------------------------------------------------------------------
+-- Аптеки
+-- -----------------------------------------------------------------------------
+CREATE TABLE pharmacies (
+    id            BIGSERIAL PRIMARY KEY,
+    name          VARCHAR(255) NOT NULL,
+    address       VARCHAR(512),
+    city          VARCHAR(128),
+    phone         VARCHAR(32),
+    status        VARCHAR(20)  NOT NULL DEFAULT 'active',
+    working_hours VARCHAR(64),
+    created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    CONSTRAINT chk_pharmacy_status CHECK (status IN ('active', 'inactive'))
+);
+
+CREATE INDEX idx_pharmacies_status ON pharmacies(status);
+CREATE INDEX idx_pharmacies_city ON pharmacies(city);
+CREATE INDEX idx_pharmacies_name ON pharmacies(name);
+
+-- -----------------------------------------------------------------------------
+-- Сотрудники (фармацевты, провизоры)
+-- -----------------------------------------------------------------------------
+CREATE TABLE employees (
+    id         BIGSERIAL PRIMARY KEY,
+    full_name  VARCHAR(255) NOT NULL,
+    role_slug  VARCHAR(32)  NOT NULL,
+    phone      VARCHAR(32),
+    is_active  BOOLEAN      NOT NULL DEFAULT TRUE,
+    created_at TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_employees_role ON employees(role_slug);
+CREATE INDEX idx_employees_active ON employees(is_active) WHERE is_active = TRUE;
+
+-- Связь сотрудников с аптеками (многие ко многим)
+CREATE TABLE pharmacy_employees (
+    pharmacy_id BIGINT NOT NULL REFERENCES pharmacies(id) ON DELETE CASCADE,
+    employee_id BIGINT NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+    PRIMARY KEY (pharmacy_id, employee_id)
+);
+
+CREATE INDEX idx_pharmacy_employees_employee ON pharmacy_employees(employee_id);
+
+-- -----------------------------------------------------------------------------
+-- Смены
+-- -----------------------------------------------------------------------------
+CREATE TABLE shifts (
+    id         BIGSERIAL PRIMARY KEY,
+    pharmacy_id BIGINT      NOT NULL REFERENCES pharmacies(id) ON DELETE CASCADE,
+    started_at TIMESTAMPTZ  NOT NULL,
+    ended_at   TIMESTAMPTZ,
+    created_at TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    CONSTRAINT chk_shift_ended CHECK (ended_at IS NULL OR ended_at > started_at)
+);
+
+CREATE INDEX idx_shifts_pharmacy ON shifts(pharmacy_id);
+CREATE INDEX idx_shifts_started ON shifts(pharmacy_id, started_at DESC);
+
+-- Участники смены
+CREATE TABLE shift_employees (
+    id          BIGSERIAL PRIMARY KEY,
+    shift_id    BIGINT     NOT NULL REFERENCES shifts(id) ON DELETE CASCADE,
+    employee_id BIGINT     NOT NULL REFERENCES employees(id) ON DELETE CASCADE,
+    started_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    left_at     TIMESTAMPTZ,
+    UNIQUE (shift_id, employee_id)
+);
+
+CREATE INDEX idx_shift_employees_shift ON shift_employees(shift_id);
+CREATE INDEX idx_shift_employees_employee ON shift_employees(employee_id);
+
+-- -----------------------------------------------------------------------------
+-- Справочник товаров (препаратов)
+-- -----------------------------------------------------------------------------
+CREATE TABLE products (
+    id            BIGSERIAL PRIMARY KEY,
+    name          VARCHAR(512) NOT NULL,
+    barcode       VARCHAR(32)  NOT NULL,
+    unit          VARCHAR(16)  NOT NULL DEFAULT 'шт.',
+    default_price DECIMAL(14, 2) NOT NULL DEFAULT 0,
+    created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX idx_products_barcode ON products(barcode);
+CREATE INDEX idx_products_name ON products(name);
+
+-- -----------------------------------------------------------------------------
+-- Остатки по аптекам (препараты в аптеке + полка)
+-- -----------------------------------------------------------------------------
+CREATE TABLE pharmacy_product_balance (
+    pharmacy_id BIGINT         NOT NULL REFERENCES pharmacies(id) ON DELETE CASCADE,
+    product_id  BIGINT         NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    quantity    INTEGER        NOT NULL DEFAULT 0 CHECK (quantity >= 0),
+    shelf       VARCHAR(32),
+    updated_at  TIMESTAMPTZ    NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (pharmacy_id, product_id)
+);
+
+CREATE INDEX idx_pharmacy_balance_product ON pharmacy_product_balance(product_id);
+
+-- -----------------------------------------------------------------------------
+-- Клиенты (карты лояльности / регулярные покупатели)
+-- -----------------------------------------------------------------------------
+CREATE TABLE clients (
+    id         BIGSERIAL PRIMARY KEY,
+    full_name  VARCHAR(255) NOT NULL,
+    phone      VARCHAR(32),
+    email      VARCHAR(255),
+    created_at TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_clients_phone ON clients(phone);
+
+-- -----------------------------------------------------------------------------
+-- Заказы (продажи)
+-- -----------------------------------------------------------------------------
+CREATE TABLE orders (
+    id          BIGSERIAL PRIMARY KEY,
+    pharmacy_id BIGINT      NOT NULL REFERENCES pharmacies(id) ON DELETE RESTRICT,
+    client_id   BIGINT      REFERENCES clients(id) ON DELETE SET NULL,
+    user_id     BIGINT      REFERENCES users(id) ON DELETE SET NULL,
+    total       DECIMAL(14, 2) NOT NULL DEFAULT 0 CHECK (total >= 0),
+    status      VARCHAR(20) NOT NULL DEFAULT 'pending',
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT chk_order_status CHECK (status IN ('pending', 'completed', 'cancelled'))
+);
+
+CREATE INDEX idx_orders_pharmacy ON orders(pharmacy_id);
+CREATE INDEX idx_orders_created ON orders(created_at DESC);
+CREATE INDEX idx_orders_status ON orders(status);
+CREATE INDEX idx_orders_client ON orders(client_id);
+
+-- Позиции заказа
+CREATE TABLE order_items (
+    id         BIGSERIAL PRIMARY KEY,
+    order_id   BIGINT     NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    product_id BIGINT     NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
+    quantity   INTEGER   NOT NULL CHECK (quantity > 0),
+    price      DECIMAL(14, 2) NOT NULL CHECK (price >= 0)
+);
+
+CREATE INDEX idx_order_items_order ON order_items(order_id);
+CREATE INDEX idx_order_items_product ON order_items(product_id);
+
+-- -----------------------------------------------------------------------------
+-- Поставщики
+-- -----------------------------------------------------------------------------
+CREATE TABLE suppliers (
+    id            BIGSERIAL PRIMARY KEY,
+    name          VARCHAR(255) NOT NULL,
+    inn           VARCHAR(12),
+    phone         VARCHAR(32),
+    contact_name  VARCHAR(255),
+    created_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    updated_at    TIMESTAMPTZ  NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_suppliers_inn ON suppliers(inn);
+
+-- -----------------------------------------------------------------------------
+-- Заявки на закупку
+-- -----------------------------------------------------------------------------
+CREATE TABLE purchase_orders (
+    id           BIGSERIAL PRIMARY KEY,
+    supplier_id  BIGINT      NOT NULL REFERENCES suppliers(id) ON DELETE RESTRICT,
+    order_date   DATE        NOT NULL,
+    total        DECIMAL(14, 2) NOT NULL DEFAULT 0 CHECK (total >= 0),
+    status       VARCHAR(20) NOT NULL DEFAULT 'pending',
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT chk_purchase_status CHECK (status IN ('pending', 'confirmed', 'delivered', 'cancelled'))
+);
+
+CREATE INDEX idx_purchase_orders_supplier ON purchase_orders(supplier_id);
+CREATE INDEX idx_purchase_orders_date ON purchase_orders(order_date DESC);
+CREATE INDEX idx_purchase_orders_status ON purchase_orders(status);
+
+-- Позиции заявки на закупку
+CREATE TABLE purchase_order_items (
+    id               BIGSERIAL PRIMARY KEY,
+    purchase_order_id BIGINT     NOT NULL REFERENCES purchase_orders(id) ON DELETE CASCADE,
+    product_id       BIGINT     NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
+    quantity         INTEGER    NOT NULL CHECK (quantity > 0),
+    price            DECIMAL(14, 2) NOT NULL CHECK (price >= 0)
+);
+
+CREATE INDEX idx_purchase_order_items_order ON purchase_order_items(purchase_order_id);
+CREATE INDEX idx_purchase_order_items_product ON purchase_order_items(product_id);
+
+-- -----------------------------------------------------------------------------
+-- Поставки (приходы)
+-- -----------------------------------------------------------------------------
+CREATE TABLE deliveries (
+    id               BIGSERIAL PRIMARY KEY,
+    purchase_order_id BIGINT      NOT NULL REFERENCES purchase_orders(id) ON DELETE RESTRICT,
+    received_at      TIMESTAMPTZ,
+    status           VARCHAR(20)  NOT NULL DEFAULT 'expected',
+    created_at       TIMESTAMPTZ  NOT NULL DEFAULT NOW(),
+    CONSTRAINT chk_delivery_status CHECK (status IN ('expected', 'received', 'cancelled'))
+);
+
+CREATE INDEX idx_deliveries_purchase_order ON deliveries(purchase_order_id);
+CREATE INDEX idx_deliveries_status ON deliveries(status);
+
+-- -----------------------------------------------------------------------------
+-- Инкассация
+-- -----------------------------------------------------------------------------
+CREATE TABLE encashments (
+    id          BIGSERIAL PRIMARY KEY,
+    pharmacy_id BIGINT      NOT NULL REFERENCES pharmacies(id) ON DELETE CASCADE,
+    user_id     BIGINT      NOT NULL REFERENCES users(id) ON DELETE RESTRICT,
+    amount      DECIMAL(14, 2) NOT NULL CHECK (amount > 0),
+    comment     TEXT,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX idx_encashments_pharmacy ON encashments(pharmacy_id);
+CREATE INDEX idx_encashments_created ON encashments(pharmacy_id, created_at DESC);
+
+-- -----------------------------------------------------------------------------
+-- Инвентаризация (снимки остатков)
+-- -----------------------------------------------------------------------------
+CREATE TABLE inventory_snapshots (
+    id          BIGSERIAL PRIMARY KEY,
+    pharmacy_id BIGINT     NOT NULL REFERENCES pharmacies(id) ON DELETE CASCADE,
+    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    created_by  BIGINT     REFERENCES users(id) ON DELETE SET NULL
+);
+
+CREATE INDEX idx_inventory_snapshots_pharmacy ON inventory_snapshots(pharmacy_id);
+CREATE INDEX idx_inventory_snapshots_created ON inventory_snapshots(created_at DESC);
+
+CREATE TABLE inventory_snapshot_items (
+    id          BIGSERIAL PRIMARY KEY,
+    snapshot_id BIGINT     NOT NULL REFERENCES inventory_snapshots(id) ON DELETE CASCADE,
+    product_id  BIGINT     NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    system_qty  INTEGER    NOT NULL DEFAULT 0 CHECK (system_qty >= 0),
+    fact_qty    INTEGER    NOT NULL CHECK (fact_qty >= 0)
+);
+
+CREATE INDEX idx_inventory_snapshot_items_snapshot ON inventory_snapshot_items(snapshot_id);
+
+-- -----------------------------------------------------------------------------
+-- Триггер обновления updated_at
+-- -----------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION set_updated_at()
+RETURNS TRIGGER AS $$
+BEGIN
+    NEW.updated_at = NOW();
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
+CREATE TRIGGER tr_users_updated_at
+    BEFORE UPDATE ON users FOR EACH ROW EXECUTE PROCEDURE set_updated_at();
+CREATE TRIGGER tr_pharmacies_updated_at
+    BEFORE UPDATE ON pharmacies FOR EACH ROW EXECUTE PROCEDURE set_updated_at();
+CREATE TRIGGER tr_employees_updated_at
+    BEFORE UPDATE ON employees FOR EACH ROW EXECUTE PROCEDURE set_updated_at();
+CREATE TRIGGER tr_products_updated_at
+    BEFORE UPDATE ON products FOR EACH ROW EXECUTE PROCEDURE set_updated_at();
+CREATE TRIGGER tr_orders_updated_at
+    BEFORE UPDATE ON orders FOR EACH ROW EXECUTE PROCEDURE set_updated_at();
+CREATE TRIGGER tr_suppliers_updated_at
+    BEFORE UPDATE ON suppliers FOR EACH ROW EXECUTE PROCEDURE set_updated_at();
+CREATE TRIGGER tr_purchase_orders_updated_at
+    BEFORE UPDATE ON purchase_orders FOR EACH ROW EXECUTE PROCEDURE set_updated_at();
+CREATE TRIGGER tr_pharmacy_product_balance_updated_at
+    BEFORE UPDATE ON pharmacy_product_balance FOR EACH ROW EXECUTE PROCEDURE set_updated_at();
+CREATE TRIGGER tr_clients_updated_at
+    BEFORE UPDATE ON clients FOR EACH ROW EXECUTE PROCEDURE set_updated_at();
+
+-- -----------------------------------------------------------------------------
+-- Начальные данные: роли
+-- -----------------------------------------------------------------------------
+INSERT INTO roles (slug, name, description) VALUES
+    ('admin',      'Администратор', 'Полный доступ'),
+    ('manager',    'Менеджер',     'Управление аптеками, закупками, отчёты'),
+    ('pharmacist', 'Фармацевт',    'Продажи, касса, смена в аптеке'),
+    ('provisor',   'Провизор',     'Провизор аптеки');
+
+
+================================================================================
+FILE: services/api/package.json
+================================================================================
+
+{
+  "name": "pharmacy-crm-api",
+  "version": "1.0.0",
+  "description": "API Gateway для CRM Аптека",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsx watch src/index.ts"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "jsonwebtoken": "^9.0.2",
+    "zod": "^3.22.4"
+  },
+  "devDependencies": {
+    "@types/cors": "^2.8.17",
+    "@types/express": "^4.17.21",
+    "@types/jsonwebtoken": "^9.0.5",
+    "@types/node": "^20.10.0",
+    "tsx": "^4.6.2",
+    "typescript": "^5.3.2"
+  }
+}
+
+
+================================================================================
+FILE: services/api/tsconfig.json
+================================================================================
+
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "outDir": "dist",
+    "rootDir": "src",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"]
+}
+
+
+================================================================================
+FILE: services/api/src/index.ts
+================================================================================
+
+import app from './app.js'
+import { config } from './config/index.js'
+
+app.listen(config.port, () => {
+  console.log(`API Gateway listening on http://localhost:${config.port}`)
+  console.log(`  Health: http://localhost:${config.port}/api/v1/health`)
+  console.log(`  Logic:  ${config.logicServiceUrl}`)
+})
+
+
+================================================================================
+FILE: services/api/src/app.ts
+================================================================================
+
+import express from 'express'
+import cors from 'cors'
+import { config } from './config/index.js'
+import routes from './routes/index.js'
+import { errorHandler } from './middleware/errorHandler.js'
+import { requestLogger } from './middleware/requestLogger.js'
+
+const app = express()
+
+app.use(cors({
+  origin: config.corsOrigins,
+  credentials: true,
+}))
+app.use(express.json())
+app.use(requestLogger)
+app.use('/api/v1', routes)
+app.use(errorHandler)
+
+export default app
+
+
+================================================================================
+FILE: services/api/src/config/index.ts
+================================================================================
+
+import 'dotenv/config'
+
+const isDev = (process.env.NODE_ENV ?? 'development') === 'development'
+
+function env(key: string, devDefault?: string): string {
+  const value = process.env[key]
+  if (value) return value
+  if (isDev && devDefault !== undefined) return devDefault
+  throw new Error(`Missing required env variable: ${key}`)
+}
+
+export const config = {
+  nodeEnv: process.env.NODE_ENV ?? 'development',
+  port: parseInt(process.env.PORT ?? '3000', 10),
+  logicServiceUrl: (process.env.LOGIC_SERVICE_URL ?? 'http://127.0.0.1:3001').replace(/\/$/, ''),
+  internalApiKey: env('INTERNAL_API_KEY', 'dev-internal-key'),
+  jwt: {
+    secret: env('JWT_SECRET', 'dev-secret-change-in-production-min-32'),
+    expiresIn: process.env.JWT_EXPIRES_IN ?? '15m',
+  },
+  corsOrigins: (process.env.CORS_ORIGINS ?? 'http://localhost:5173').split(',').map((s) => s.trim()),
+} as const
+
+
+================================================================================
+FILE: services/api/src/proxy.ts
+================================================================================
+
+import { Request, Response, NextFunction } from 'express'
+import { callLogic } from './lib/logicClient.js'
+
+/** Прокси GET запроса в Logic */
+export function proxyGet(path: string, mapParams?: (req: Request) => string) {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const p = mapParams ? mapParams(req) : path
+      const q = new URLSearchParams(req.query as Record<string, string>).toString()
+      const fullPath = q ? `${p}?${q}` : p
+      const { status, data } = await callLogic('GET', fullPath, {
+        userId: req.user?.id,
+        userEmail: req.user?.email,
+        userName: req.user?.fullName,
+        userRoleId: req.user?.roleId,
+        userRoleSlug: req.user?.roleSlug,
+      })
+      res.status(status).json(data)
+    } catch (e) {
+      console.error('[API] Logic request failed:', e instanceof Error ? e.message : e)
+      next({ statusCode: 502, message: 'Logic service unavailable' })
+    }
+  }
+}
+
+/** Прокси POST без авторизации (login, register) */
+export function proxyPostPublic(path: string) {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const { status, data } = await callLogic('POST', path, { body: req.body })
+      res.status(status).json(data)
+    } catch (e) {
+      console.error('[API] Logic request failed:', e instanceof Error ? e.message : e)
+      next({ statusCode: 502, message: 'Logic service unavailable' })
+    }
+  }
+}
+
+/** Прокси POST с передачей user */
+export function proxyPost(path: string, mapPath?: (req: Request) => string) {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const p = mapPath ? mapPath(req) : path
+      const { status, data } = await callLogic('POST', p, {
+        body: req.body,
+        userId: req.user?.id,
+        userEmail: req.user?.email,
+        userName: req.user?.fullName,
+        userRoleId: req.user?.roleId,
+        userRoleSlug: req.user?.roleSlug,
+      })
+      res.status(status).json(data)
+    } catch (e) {
+      console.error('[API] Logic request failed:', e instanceof Error ? e.message : e)
+      next({ statusCode: 502, message: 'Logic service unavailable' })
+    }
+  }
+}
+
+/** Прокси PATCH */
+export function proxyPatch(path: string, mapPath?: (req: Request) => string) {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const p = mapPath ? mapPath(req) : path
+      const { status, data } = await callLogic('PATCH', p, {
+        body: req.body,
+        userId: req.user?.id,
+        userEmail: req.user?.email,
+        userName: req.user?.fullName,
+        userRoleId: req.user?.roleId,
+        userRoleSlug: req.user?.roleSlug,
+      })
+      res.status(status).json(data)
+    } catch (e) {
+      console.error('[API] Logic request failed:', e instanceof Error ? e.message : e)
+      next({ statusCode: 502, message: 'Logic service unavailable' })
+    }
+  }
+}
+
+/** Прокси DELETE */
+export function proxyDelete(path: string, mapPath?: (req: Request) => string) {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    try {
+      const p = mapPath ? mapPath(req) : path
+      const { status, data } = await callLogic('DELETE', p, {
+        userId: req.user?.id,
+        userEmail: req.user?.email,
+        userName: req.user?.fullName,
+        userRoleId: req.user?.roleId,
+        userRoleSlug: req.user?.roleSlug,
+      })
+      if (status === 204) return res.status(204).send()
+      res.status(status).json(data)
+    } catch (e) {
+      console.error('[API] Logic request failed:', e instanceof Error ? e.message : e)
+      next({ statusCode: 502, message: 'Logic service unavailable' })
+    }
+  }
+}
+
+
+================================================================================
+FILE: services/api/src/lib/logicClient.ts
+================================================================================
+
+import { config } from '../config/index.js'
+
+export async function callLogic<T>(
+  method: string,
+  path: string,
+  options?: {
+    body?: unknown
+    headers?: Record<string, string>
+    userId?: number
+    userEmail?: string
+    userName?: string
+    userRoleId?: number
+    userRoleSlug?: string
+  }
+): Promise<{ status: number; data: T }> {
+  const url = `${config.logicServiceUrl}/internal${path}`
+  if (!config.logicServiceUrl.startsWith('http')) {
+    throw new Error('LOGIC_SERVICE_URL must be http:// or https://')
+  }
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'X-Internal-Api-Key': config.internalApiKey,
+    ...options?.headers,
+  }
+  if (options?.userId) {
+    headers['X-User-Id'] = String(options.userId)
+    headers['X-User-Email'] = Buffer.from((options.userEmail ?? ''), 'utf8').toString('base64')
+    headers['X-User-Name'] = Buffer.from((options.userName ?? ''), 'utf8').toString('base64')
+    headers['X-User-Role-Id'] = String(options.userRoleId ?? 0)
+    headers['X-User-Role-Slug'] = options.userRoleSlug ?? ''
+  }
+  const controller = new AbortController()
+  const timeoutId = setTimeout(() => controller.abort(), 15000)
+  const init: RequestInit = {
+    method,
+    headers,
+    signal: controller.signal,
+  }
+  if (options?.body && method !== 'GET') {
+    init.body = JSON.stringify(options.body)
+  }
+  let res: Response
+  try {
+    res = await fetch(url, init)
+  } catch (err) {
+    clearTimeout(timeoutId)
+    console.error('[API] Logic fetch failed:', url, err instanceof Error ? err.message : err)
+    throw err
+  }
+  clearTimeout(timeoutId)
+  const text = await res.text()
+  let data: T
+  try {
+    data = text ? (JSON.parse(text) as T) : ({} as T)
+  } catch {
+    data = { error: text || res.statusText } as T
+  }
+  if (res.status >= 400) {
+    const d =
+      data != null && typeof data === 'object' && !Array.isArray(data)
+        ? (data as Record<string, unknown>)
+        : {}
+    if (typeof d.error !== 'string' || !d.error.trim()) {
+      const fallback =
+        typeof d.message === 'string' && d.message.trim()
+          ? String(d.message)
+          : text?.trim()?.slice(0, 300) || res.statusText || 'Ошибка сервиса'
+      data = { ...d, error: fallback } as T
+    }
+  }
+  return { status: res.status, data }
+}
+
+
+================================================================================
+FILE: services/api/src/routes/index.ts
+================================================================================
+
+import { Router } from 'express'
+import { authMiddleware } from '../middleware/auth.js'
+import {
+  proxyGet,
+  proxyPost,
+  proxyPostPublic,
+  proxyPatch,
+  proxyDelete,
+} from '../proxy.js'
+import { config } from '../config/index.js'
+
+const router = Router()
+
+router.get('/health', async (_req, res) => {
+  let logic: { status: string; service?: string; db?: boolean } | { error: string } = { error: 'unreachable' }
+  try {
+    const controller = new AbortController()
+    const t = setTimeout(() => controller.abort(), 5000)
+    const r = await fetch(`${config.logicServiceUrl}/internal/health`, { signal: controller.signal })
+    clearTimeout(t)
+    if (r.ok) {
+      const body = await r.json() as { status?: string; service?: string; db?: boolean }
+      logic = { status: body.status ?? 'ok', service: body.service, db: body.db }
+    } else {
+      logic = { error: `Logic returned ${r.status}` }
+    }
+  } catch (e) {
+    logic = { error: e instanceof Error ? e.message : 'Logic unreachable' }
+  }
+  const apiOk = true
+  const logicOk = 'status' in logic && logic.status === 'ok'
+  const overall = apiOk && logicOk ? 'ok' : 'degraded'
+  res.status(200).json({
+    status: overall,
+    service: 'pharmacy-crm-api',
+    logic,
+  })
+})
+
+router.post('/auth/login', proxyPostPublic('/auth/login'))
+router.post('/auth/register', (_req, res) => {
+  res.status(403).json({ error: 'Регистрация отключена. Корпоративная система с закрытым доступом.' })
+})
+router.get('/auth/me', authMiddleware, (req, res) => {
+  res.status(200).json({ user: req.user })
+})
+
+router.use(authMiddleware)
+
+router.get('/users/me/pharmacies', proxyGet('/users/me/pharmacies'))
+router.get('/users', proxyGet('/users'))
+router.get('/roles', proxyGet('/roles'))
+router.get('/users/:id', proxyGet('/users/:id', (r) => `/users/${r.params.id}`))
+router.post('/users', proxyPost('/users'))
+router.patch('/users/:id', proxyPatch('/users/:id', (r) => `/users/${r.params.id}`))
+router.delete('/users/:id', proxyDelete('/users/:id', (r) => `/users/${r.params.id}`))
+router.get('/pharmacies', proxyGet('/pharmacies'))
+router.get('/pharmacies/indicators', proxyGet('/pharmacies/indicators'))
+router.get('/pharmacies/:id', proxyGet('/pharmacies/:id', (r) => `/pharmacies/${r.params.id}`))
+router.get('/pharmacies/:id/balance', proxyGet('/pharmacies/:id/balance', (r) => `/pharmacies/${r.params.id}/balance`))
+router.get('/pharmacies/:id/low-stock', proxyGet('/pharmacies/:id/low-stock', (r) => `/pharmacies/${r.params.id}/low-stock`))
+router.get('/pharmacies/:id/dashboard', proxyGet('/pharmacies/:id/dashboard', (r) => `/pharmacies/${r.params.id}/dashboard`))
+router.get('/pharmacies/:id/plans', proxyGet('/pharmacies/:id/plans', (r) => `/pharmacies/${r.params.id}/plans`))
+router.post('/pharmacies/:id/plans', proxyPost('/pharmacies/:id/plans', (r) => `/pharmacies/${r.params.id}/plans`))
+router.get('/pharmacies/:id/warehouse-slots', proxyGet('/pharmacies/:id/warehouse-slots', (r) => `/pharmacies/${r.params.id}/warehouse-slots`))
+router.get('/pharmacies/:id/warehouse-sales-stats', proxyGet('/pharmacies/:id/warehouse-sales-stats', (r) => `/pharmacies/${r.params.id}/warehouse-sales-stats`))
+router.post('/pharmacies/:id/warehouse-slots', proxyPost('/pharmacies/:id/warehouse-slots', (r) => `/pharmacies/${r.params.id}/warehouse-slots`))
+router.patch(
+  '/pharmacies/:id/warehouse-slots/:slotId',
+  proxyPatch('/pharmacies/:id/warehouse-slots/:slotId', (r) => `/pharmacies/${r.params.id}/warehouse-slots/${r.params.slotId}`)
+)
+router.post(
+  '/pharmacies/:id/warehouse-slots/auto-assign',
+  proxyPost('/pharmacies/:id/warehouse-slots/auto-assign', (r) => `/pharmacies/${r.params.id}/warehouse-slots/auto-assign`)
+)
+router.get('/pharmacy-plans/:id', proxyGet('/pharmacy-plans/:id', (r) => `/pharmacy-plans/${r.params.id}`))
+router.patch('/pharmacy-plans/:id', proxyPatch('/pharmacy-plans/:id', (r) => `/pharmacy-plans/${r.params.id}`))
+router.delete('/pharmacy-plans/:id', proxyDelete('/pharmacy-plans/:id', (r) => `/pharmacy-plans/${r.params.id}`))
+
+router.get('/backup/export', proxyGet('/backup/export'))
+router.post('/backup/save', proxyPost('/backup/save'))
+router.get('/backup/list', proxyGet('/backup/list'))
+router.get('/backup/file/:filename', proxyGet('/backup/file/:filename', (r) => `/backup/file/${encodeURIComponent(r.params.filename)}`))
+router.post('/backup/restore', proxyPost('/backup/restore'))
+router.post('/pharmacies', proxyPost('/pharmacies'))
+router.patch('/pharmacies/:id', proxyPatch('/pharmacies/:id', (r) => `/pharmacies/${r.params.id}`))
+router.delete('/pharmacies/:id', proxyDelete('/pharmacies/:id', (r) => `/pharmacies/${r.params.id}`))
+
+router.get('/products', proxyGet('/products'))
+router.get('/products/barcode/:barcode', proxyGet('/products/barcode/:barcode', (r) => `/products/barcode/${r.params.barcode}`))
+router.get('/products/:id', proxyGet('/products/:id', (r) => `/products/${r.params.id}`))
+router.post('/products', proxyPost('/products'))
+router.patch('/products/:id', proxyPatch('/products/:id', (r) => `/products/${r.params.id}`))
+router.delete('/products/:id', proxyDelete('/products/:id', (r) => `/products/${r.params.id}`))
+
+router.get('/orders/pharmacy/:pharmacyId', proxyGet('/orders/pharmacy/:pharmacyId', (r) => `/orders/pharmacy/${r.params.pharmacyId}`))
+router.get('/orders/:id', proxyGet('/orders/:id', (r) => `/orders/${r.params.id}`))
+router.post('/orders', proxyPost('/orders'))
+router.patch('/orders/:id', proxyPatch('/orders/:id', (r) => `/orders/${r.params.id}`))
+
+router.get('/clients', proxyGet('/clients'))
+router.get('/clients/:id', proxyGet('/clients/:id', (r) => `/clients/${r.params.id}`))
+router.get('/clients/:id/orders', proxyGet('/clients/:id/orders', (r) => `/clients/${r.params.id}/orders`))
+router.post('/clients', proxyPost('/clients'))
+router.patch('/clients/:id', proxyPatch('/clients/:id', (r) => `/clients/${r.params.id}`))
+router.delete('/clients/:id', proxyDelete('/clients/:id', (r) => `/clients/${r.params.id}`))
+
+router.get('/employees', proxyGet('/employees'))
+router.get('/employees/:id', proxyGet('/employees/:id', (r) => `/employees/${r.params.id}`))
+router.get('/employees/:id/pharmacies', proxyGet('/employees/:id/pharmacies', (r) => `/employees/${r.params.id}/pharmacies`))
+router.post('/employees', proxyPost('/employees'))
+router.patch('/employees/:id', proxyPatch('/employees/:id', (r) => `/employees/${r.params.id}`))
+router.delete('/employees/:id', proxyDelete('/employees/:id', (r) => `/employees/${r.params.id}`))
+router.post('/employees/:id/assign', proxyPost('/employees/:id/assign', (r) => `/employees/${r.params.id}/assign`))
+router.delete('/employees/:id/pharmacies/:pharmacyId', proxyDelete('/employees/:id/pharmacies/:pharmacyId', (r) => `/employees/${r.params.id}/pharmacies/${r.params.pharmacyId}`))
+
+router.get('/suppliers', proxyGet('/suppliers'))
+router.get('/suppliers/:id', proxyGet('/suppliers/:id', (r) => `/suppliers/${r.params.id}`))
+router.post('/suppliers', proxyPost('/suppliers'))
+router.patch('/suppliers/:id', proxyPatch('/suppliers/:id', (r) => `/suppliers/${r.params.id}`))
+router.delete('/suppliers/:id', proxyDelete('/suppliers/:id', (r) => `/suppliers/${r.params.id}`))
+
+router.get('/purchase-orders', proxyGet('/purchase-orders'))
+router.get('/purchase-orders/:id', proxyGet('/purchase-orders/:id', (r) => `/purchase-orders/${r.params.id}`))
+router.post('/purchase-orders', proxyPost('/purchase-orders'))
+router.patch('/purchase-orders/:id/status', proxyPatch('/purchase-orders/:id/status', (r) => `/purchase-orders/${r.params.id}/status`))
+
+router.get('/shifts/pharmacy/:pharmacyId', proxyGet('/shifts/pharmacy/:pharmacyId', (r) => `/shifts/pharmacy/${r.params.pharmacyId}`))
+router.get('/shifts/:id', proxyGet('/shifts/:id', (r) => `/shifts/${r.params.id}`))
+router.get('/shifts/:id/employees', proxyGet('/shifts/:id/employees', (r) => `/shifts/${r.params.id}/employees`))
+router.post('/shifts', proxyPost('/shifts'))
+router.patch('/shifts/:id/end', proxyPatch('/shifts/:id/end', (r) => `/shifts/${r.params.id}/end`))
+router.post('/shifts/:id/employees', proxyPost('/shifts/:id/employees', (r) => `/shifts/${r.params.id}/employees`))
+router.delete('/shifts/:id/employees/:employeeId', proxyDelete('/shifts/:id/employees/:employeeId', (r) => `/shifts/${r.params.id}/employees/${r.params.employeeId}`))
+
+router.get('/deliveries', proxyGet('/deliveries'))
+router.get('/deliveries/:id', proxyGet('/deliveries/:id', (r) => `/deliveries/${r.params.id}`))
+router.post('/deliveries', proxyPost('/deliveries'))
+router.patch('/deliveries/:id/received', proxyPatch('/deliveries/:id/received', (r) => `/deliveries/${r.params.id}/received`))
+router.patch('/deliveries/:id/cancel', proxyPatch('/deliveries/:id/cancel', (r) => `/deliveries/${r.params.id}/cancel`))
+
+router.get('/encashments/pharmacy/:pharmacyId', proxyGet('/encashments/pharmacy/:pharmacyId', (r) => `/encashments/pharmacy/${r.params.pharmacyId}`))
+router.get('/encashments/:id', proxyGet('/encashments/:id', (r) => `/encashments/${r.params.id}`))
+router.post('/encashments', proxyPost('/encashments'))
+
+router.get('/inventory/pharmacy/:pharmacyId', proxyGet('/inventory/pharmacy/:pharmacyId', (r) => `/inventory/pharmacy/${r.params.pharmacyId}`))
+router.get('/inventory/:id', proxyGet('/inventory/:id', (r) => `/inventory/${r.params.id}`))
+router.post('/inventory', proxyPost('/inventory'))
+router.patch('/inventory/:id/items', proxyPatch('/inventory/:id/items', (r) => `/inventory/${r.params.id}/items`))
+router.post('/inventory/:id/apply', proxyPost('/inventory/:id/apply', (r) => `/inventory/${r.params.id}/apply`))
+
+export default router
+
+
+================================================================================
+FILE: services/api/src/middleware/auth.ts
+================================================================================
+
+import { Request, Response, NextFunction } from 'express'
+import jwt from 'jsonwebtoken'
+import { config } from '../config/index.js'
+
+export interface UserPayload {
+  id: number
+  email: string
+  fullName: string
+  roleId: number
+  roleSlug: string
+}
+
+declare global {
+  namespace Express {
+    interface Request {
+      user?: UserPayload
+    }
+  }
+}
+
+export function authMiddleware(req: Request, _res: Response, next: NextFunction): void {
+  const header = req.headers.authorization
+  if (!header || !header.startsWith('Bearer ')) {
+    next({ statusCode: 401, message: 'Требуется авторизация' })
+    return
+  }
+  const token = header.slice(7)
+  try {
+    const decoded = jwt.verify(token, config.jwt.secret) as jwt.JwtPayload & UserPayload
+    req.user = {
+      id: decoded.id,
+      email: decoded.email,
+      fullName: decoded.fullName,
+      roleId: decoded.roleId,
+      roleSlug: decoded.roleSlug,
+    }
+    next()
+  } catch {
+    next({ statusCode: 401, message: 'Недействительный или истёкший токен' })
+  }
+}
+
+
+================================================================================
+FILE: services/api/src/middleware/errorHandler.ts
+================================================================================
+
+import { Request, Response, NextFunction } from 'express'
+import { config } from '../config/index.js'
+
+export function errorHandler(
+  err: { statusCode?: number; message?: string },
+  _req: Request,
+  res: Response,
+  _next: NextFunction
+): void {
+  const status = err.statusCode ?? 500
+  const message = err.message ?? 'Внутренняя ошибка сервера'
+  res.status(status).json({
+    error: config.nodeEnv === 'production' && status === 500 ? 'Внутренняя ошибка сервера' : message,
+    code: status === 401 ? 'UNAUTHORIZED' : status === 404 ? 'NOT_FOUND' : status === 400 ? 'BAD_REQUEST' : 'INTERNAL_ERROR',
+  })
+}
+
+
+================================================================================
+FILE: services/api/src/middleware/requestLogger.ts
+================================================================================
+
+import { Request, Response, NextFunction } from 'express'
+
+export function requestLogger(req: Request, res: Response, next: NextFunction): void {
+  const start = Date.now()
+  res.on('finish', () => {
+    const duration = Date.now() - start
+    const status = res.statusCode
+    const msg = `${req.method} ${req.originalUrl || req.url} ${status} ${duration}ms`
+    if (status >= 500) {
+      console.error(msg)
+    } else if (status >= 400) {
+      console.warn(msg)
+    } else {
+      console.log(msg)
+    }
+  })
+  next()
+}
+
+
+================================================================================
+FILE: services/logic/package.json
+================================================================================
+
+{
+  "name": "pharmacy-crm-logic",
+  "version": "1.0.0",
+  "description": "Сервис бизнес-логики CRM Аптека",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc",
+    "start": "node dist/index.js",
+    "dev": "tsx watch src/index.ts"
+  },
+  "dependencies": {
+    "bcrypt": "^5.1.1",
+    "dotenv": "^16.3.1",
+    "express": "^4.18.2",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.11.3",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/bcrypt": "^5.0.2",
+    "@types/express": "^4.17.21",
+    "@types/jsonwebtoken": "^9.0.5",
+    "@types/node": "^20.10.0",
+    "@types/pg": "^8.10.9",
+    "tsx": "^4.6.2",
+    "typescript": "^5.3.2"
+  }
+}
+
+
+================================================================================
+FILE: services/logic/tsconfig.json
+================================================================================
+
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "outDir": "dist",
+    "rootDir": "src",
+    "strict": true,
+    "esModuleInterop": true,
+    "skipLibCheck": true
+  },
+  "include": ["src/**/*"],
+  "exclude": ["node_modules", "dist"]
+}
+
+
+================================================================================
+FILE: services/logic/src/index.ts
+================================================================================
+
+import app from './app.js'
+import { config } from './config/index.js'
+import { healthCheck } from './config/database.js'
+
+async function main() {
+  const ok = await healthCheck()
+  if (!ok) {
+    console.error('Database health check failed. Exiting.')
+    process.exit(1)
+  }
+  app.listen(config.port, () => {
+    console.log(`Logic Service listening on http://localhost:${config.port}`)
+    console.log(`  Health: http://localhost:${config.port}/internal/health`)
+  })
+}
+
+main().catch((err) => {
+  console.error('Startup error:', err)
+  process.exit(1)
+})
+
+
+================================================================================
+FILE: services/logic/src/app.ts
+================================================================================
+
+import express from 'express'
+import { internalApiKeyMiddleware } from './middleware/internalAuth.js'
+import { decodeUserHeadersMiddleware } from './middleware/decodeUserHeaders.js'
+import { requestLogger } from './middleware/requestLogger.js'
+import { errorHandler } from './middleware/errorHandler.js'
+import routes from './routes/index.js'
+import { healthCheck } from './config/database.js'
+
+const app = express()
+
+app.use(express.json())
+
+app.get('/internal/health', async (_req, res) => {
+  let db = false
+  try {
+    db = await healthCheck()
+  } catch {
+    // db stays false
+  }
+  res.status(200).json({ status: 'ok', service: 'pharmacy-crm-logic', db })
+})
+
+app.use('/internal', internalApiKeyMiddleware, decodeUserHeadersMiddleware, requestLogger, routes)
+
+app.use(errorHandler)
+
+export default app
+
+
+================================================================================
+FILE: services/logic/src/config/index.ts
+================================================================================
+
+import 'dotenv/config'
+import path from 'path'
+
+const isDev = (process.env.NODE_ENV ?? 'development') === 'development'
+
+function env(key: string, devDefault?: string): string {
+  const value = process.env[key]
+  if (value) return value
+  if (isDev && devDefault !== undefined) return devDefault
+  throw new Error(`Missing required env variable: ${key}`)
+}
+
+export const config = {
+  nodeEnv: process.env.NODE_ENV ?? 'development',
+  port: parseInt(process.env.PORT ?? '3001', 10),
+  databaseUrl: env('DATABASE_URL', 'postgresql://localhost:5432/pharmacy_crm'),
+  internalApiKey: env('INTERNAL_API_KEY', 'dev-internal-key'),
+  backupDir: process.env.BACKUP_DIR ?? path.join(process.cwd(), 'backups'),
+  jwt: {
+    secret: env('JWT_SECRET', 'dev-secret-change-in-production-min-32'),
+    expiresIn: process.env.JWT_EXPIRES_IN ?? '15m',
+    refreshExpiresIn: process.env.JWT_REFRESH_EXPIRES_IN ?? '7d',
+  },
+} as const
+
+
+================================================================================
+FILE: services/logic/src/config/database.ts
+================================================================================
+
+import { Pool } from 'pg'
+import { config } from './index.js'
+
+export const pool = new Pool({
+  connectionString: config.databaseUrl,
+  max: 20,
+  idleTimeoutMillis: 30000,
+  connectionTimeoutMillis: 5000,
+})
+
+pool.on('error', (err: Error) => {
+  console.error('Unexpected DB pool error', err)
+})
+
+export async function healthCheck(): Promise<boolean> {
+  const client = await pool.connect()
+  try {
+    await client.query('SELECT 1')
+    return true
+  } finally {
+    client.release()
+  }
+}
+
+
+================================================================================
+FILE: services/logic/src/config/roles.ts
+================================================================================
+
+/**
+ * Роли и права доступа (для фильтрации по аптекам и разделам на бэкенде).
+ * См. TASKS_ORDERS_AND_ROLES.md: после добавления user_pharmacies / employee_id
+ * здесь можно задать, кому возвращать «все аптеки», а кому — только разрешённые.
+ */
+
+/** Роли с полным доступом ко всем аптекам (без фильтра по pharmacy_id). */
+export const ROLES_FULL_ACCESS = new Set<string>(['admin', 'manager', 'analyst'])
+
+/** Роли, работающие только со своими аптеками (привязка через employee или user_pharmacies). */
+export const ROLES_PHARMACY_SCOPED = new Set<string>([
+  'pharmacist',
+  'provisor',
+  'senior_provisor',
+  'cashier',
+  'rga',
+])
+
+export function hasFullAccess(roleSlug: string): boolean {
+  return ROLES_FULL_ACCESS.has(roleSlug)
+}
+
+
+================================================================================
+FILE: services/logic/src/middleware/decodeUserHeaders.ts
+================================================================================
+
+import { Request, Response, NextFunction } from 'express'
+
+function decodeBase64Header(value: string | undefined): string {
+  if (value === undefined || value === '') return ''
+  try {
+    return Buffer.from(value, 'base64').toString('utf8')
+  } catch {
+    return value
+  }
+}
+
+/** Декодирует X-User-Name и X-User-Email из Base64 (кириллица в заголовках HTTP недопустима) */
+export function decodeUserHeadersMiddleware(req: Request, _res: Response, next: NextFunction): void {
+  const name = req.headers['x-user-name']
+  const email = req.headers['x-user-email']
+  if (typeof name === 'string') (req.headers as Record<string, string>)['x-user-name'] = decodeBase64Header(name)
+  if (typeof email === 'string') (req.headers as Record<string, string>)['x-user-email'] = decodeBase64Header(email)
+  next()
+}
+
+
+================================================================================
+FILE: services/logic/src/middleware/errorHandler.ts
+================================================================================
+
+import { Request, Response, NextFunction } from 'express'
+import { ApiError } from '../utils/ApiError.js'
+import { config } from '../config/index.js'
+
+export function errorHandler(
+  err: unknown,
+  req: Request,
+  res: Response,
+  _next: NextFunction
+): void {
+  const route = `${req.method} ${req.originalUrl || req.url}`
+  if (err instanceof ApiError) {
+    if (err.statusCode >= 500) {
+      console.error('[ApiError]', route, err.statusCode, err.message)
+    } else if (err.statusCode >= 400) {
+      console.warn('[ApiError]', route, err.statusCode, err.message)
+    }
+    res.status(err.statusCode).json({
+      error: err.message,
+      code: err.code,
+    })
+    return
+  }
+  if (err instanceof SyntaxError) {
+    console.warn('[SyntaxError]', route, err.message)
+    res.status(400).json({ error: 'Неверный формат JSON', code: 'BAD_JSON' })
+    return
+  }
+  console.error('Unhandled error:', route, err)
+  const status = 500
+  const message = config.nodeEnv === 'production' ? 'Внутренняя ошибка сервера' : String(err)
+  res.status(status).json({ error: message, code: 'INTERNAL_ERROR' })
+}
+
+
+================================================================================
+FILE: services/logic/src/middleware/internalAuth.ts
+================================================================================
+
+import { Request, Response, NextFunction } from 'express'
+import { config } from '../config/index.js'
+import { ApiError } from '../utils/ApiError.js'
+
+export function internalApiKeyMiddleware(req: Request, _res: Response, next: NextFunction): void {
+  const key = req.headers['x-internal-api-key']
+  if (key !== config.internalApiKey) {
+    next(ApiError.unauthorized('Invalid internal API key'))
+    return
+  }
+  next()
+}
+
+
+================================================================================
+FILE: services/logic/src/middleware/requestLogger.ts
+================================================================================
+
+import { Request, Response, NextFunction } from 'express'
+import { ApiError } from '../utils/ApiError.js'
+
+export function requestLogger(req: Request, res: Response, next: NextFunction): void {
+  const start = Date.now()
+  const onFinish = () => {
+    const duration = Date.now() - start
+    const status = res.statusCode
+    const msg = `${req.method} ${req.originalUrl || req.url} ${status} ${duration}ms`
+    if (status >= 500) {
+      console.error(msg)
+    } else if (status >= 400) {
+      console.warn(msg)
+    } else {
+      console.log(msg)
+    }
+  }
+  res.on('finish', onFinish)
+  next()
+}
+
+
+================================================================================
+FILE: services/logic/src/middleware/requireRole.ts
+================================================================================
+
+import { Request, Response, NextFunction } from 'express'
+import { ApiError } from '../utils/ApiError.js'
+
+export function getRoleSlug(req: Request): string {
+  const v = req.headers['x-user-role-slug']
+  return typeof v === 'string' ? v : ''
+}
+
+export function getUserId(req: Request): number | null {
+  const v = req.headers['x-user-id']
+  if (v === undefined || v === null) return null
+  const n = Number(v)
+  return Number.isInteger(n) && n > 0 ? n : null
+}
+
+export function requireAuth(req: Request, _res: Response, next: NextFunction): void {
+  if (!getUserId(req)) {
+    next(ApiError.unauthorized('Требуется авторизация'))
+    return
+  }
+  next()
+}
+
+export function requireRole(...allowed: string[]) {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    const role = getRoleSlug(req)
+    if (!role || !allowed.includes(role)) {
+      next(ApiError.forbidden('Недостаточно прав для этого действия'))
+      return
+    }
+    next()
+  }
+}
+
+export function requireAdmin(req: Request, _res: Response, next: NextFunction): void {
+  if (getRoleSlug(req) !== 'admin') {
+    next(ApiError.forbidden('Доступ только для администратора'))
+    return
+  }
+  next()
+}
+
+
+================================================================================
+FILE: services/logic/src/middleware/validate.ts
+================================================================================
+
+import { Request, Response, NextFunction } from 'express'
+import { z, ZodError } from 'zod'
+import { ApiError } from '../utils/ApiError.js'
+
+export function validateBody<T>(schema: z.ZodSchema<T>) {
+  return (req: Request, _res: Response, next: NextFunction) => {
+    try {
+      const result = schema.safeParse(req.body)
+      if (result.success) {
+        req.body = result.data
+        next()
+      } else {
+        const err = result.error as ZodError
+        const first = err.issues[0]
+        const msg = first
+          ? `${Array.isArray(first.path) && first.path.length ? first.path.join('.') + ': ' : ''}${first.message}`
+          : 'Ошибка валидации'
+        next(ApiError.badRequest(msg))
+      }
+    } catch (e) {
+      next(e)
+    }
+  }
+}
+
+
+================================================================================
+FILE: services/logic/src/routes/index.ts
+================================================================================
+
+import { Router } from 'express'
+import authRoutes from './auth.routes.js'
+import usersRoutes from './users.routes.js'
+import pharmaciesRoutes from './pharmacies.routes.js'
+import pharmacyPlansRoutes from './pharmacyPlans.routes.js'
+import productsRoutes from './products.routes.js'
+import ordersRoutes from './orders.routes.js'
+import clientsRoutes from './clients.routes.js'
+import employeesRoutes from './employees.routes.js'
+import suppliersRoutes from './suppliers.routes.js'
+import purchaseOrdersRoutes from './purchaseOrders.routes.js'
+import shiftsRoutes from './shifts.routes.js'
+import deliveriesRoutes from './deliveries.routes.js'
+import encashmentsRoutes from './encashments.routes.js'
+import inventoryRoutes from './inventory.routes.js'
+import backupRoutes from './backup.routes.js'
+import rolesRoutes from './roles.routes.js'
+
+const router = Router()
+
+router.use('/auth', authRoutes)
+router.use('/backup', backupRoutes)
+router.use('/users', usersRoutes)
+router.use('/roles', rolesRoutes)
+router.use('/pharmacies', pharmaciesRoutes)
+router.use('/pharmacy-plans', pharmacyPlansRoutes)
+router.use('/products', productsRoutes)
+router.use('/orders', ordersRoutes)
+router.use('/clients', clientsRoutes)
+router.use('/employees', employeesRoutes)
+router.use('/suppliers', suppliersRoutes)
+router.use('/purchase-orders', purchaseOrdersRoutes)
+router.use('/shifts', shiftsRoutes)
+router.use('/deliveries', deliveriesRoutes)
+router.use('/encashments', encashmentsRoutes)
+router.use('/inventory', inventoryRoutes)
+
+export default router
+
+
+================================================================================
+FILE: services/logic/src/routes/auth.routes.ts
+================================================================================
+
+import { Router, Request, Response, NextFunction } from 'express'
+import * as authService from '../services/auth.service.js'
+import { validateBody } from '../middleware/validate.js'
+import { loginSchema, registerSchema } from '../validators/auth.schemas.js'
+
+const router = Router()
+
+router.post('/login', validateBody(loginSchema), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { email, password } = req.body
+    const result = await authService.login(email, password)
+    res.status(200).json(result)
+  } catch (e) {
+    next(e)
+  }
+})
+
+router.post('/register', validateBody(registerSchema), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const { email, password, full_name, role_id } = req.body
+    const result = await authService.register(email, password, full_name, role_id)
+    res.status(201).json(result)
+  } catch (e) {
+    next(e)
+  }
+})
+
+router.get('/me', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = Number(req.headers['x-user-id'])
+    const email = String(req.headers['x-user-email'] ?? '')
+    const fullName = String(req.headers['x-user-name'] ?? '')
+    const roleId = Number(req.headers['x-user-role-id'])
+    const roleSlug = String(req.headers['x-user-role-slug'] ?? '')
+    if (!id) return res.status(401).json({ error: 'X-User-Id required' })
+    res.status(200).json({
+      user: { id, email, fullName, roleId, roleSlug },
+    })
+  } catch (e) {
+    next(e)
+  }
+})
+
+export default router
+
+
+================================================================================
+FILE: services/logic/src/routes/users.routes.ts
+================================================================================
+
+import { Router, Request, Response, NextFunction } from 'express'
+import * as userPharmaciesService from '../services/userPharmacies.service.js'
+import * as userService from '../services/user.service.js'
+import { validateBody } from '../middleware/validate.js'
+import { userCreateAdminSchema, userUpdateAdminSchema } from '../validators/auth.schemas.js'
+import { parseId } from '../utils/parseParams.js'
+import { ApiError } from '../utils/ApiError.js'
+
+const router = Router()
+
+function getUserId(req: Request): number | null {
+  const v = req.headers['x-user-id']
+  if (v === undefined || v === null) return null
+  const n = Number(v)
+  return Number.isInteger(n) && n > 0 ? n : null
+}
+
+function getRoleSlug(req: Request): string {
+  const v = req.headers['x-user-role-slug']
+  return typeof v === 'string' ? v : ''
+}
+
+function requireAdmin(req: Request): void {
+  if (getRoleSlug(req) !== 'admin') throw ApiError.forbidden('Доступ только для администратора')
+}
+
+router.get('/me/pharmacies', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const userId = getUserId(req)
+    const roleSlug = getRoleSlug(req)
+    if (!userId) throw ApiError.unauthorized('Требуется авторизация')
+    const data = await userPharmaciesService.getPharmaciesForUser(userId, roleSlug)
+    res.status(200).json({ data })
+  } catch (e) {
+    next(e)
+  }
+})
+
+/** Список пользователей (только админ). */
+router.get('/', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    requireAdmin(req)
+    const data = await userService.listUsers()
+    res.status(200).json({ data })
+  } catch (e) {
+    next(e)
+  }
+})
+
+/** Один пользователь (только админ). */
+router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    requireAdmin(req)
+    const id = parseId(req.params.id)
+    const user = await userService.getUserById(id)
+    if (!user) throw ApiError.notFound('Пользователь не найден')
+    res.status(200).json(user)
+  } catch (e) {
+    next(e)
+  }
+})
+
+router.post('/', validateBody(userCreateAdminSchema), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    requireAdmin(req)
+    const { email, password, full_name, role_id } = req.body
+    const user = await userService.createUserAdmin({ email, password, full_name, role_id })
+    res.status(201).json(user)
+  } catch (e) {
+    next(e)
+  }
+})
+
+router.patch('/:id', validateBody(userUpdateAdminSchema), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    requireAdmin(req)
+    const id = parseId(req.params.id)
+    const { full_name, role_id, password, is_active } = req.body
+    const user = await userService.updateUserAdmin(id, { full_name, role_id, password, is_active })
+    if (!user) throw ApiError.notFound('Пользователь не найден')
+    res.status(200).json(user)
+  } catch (e) {
+    next(e)
+  }
+})
+
+router.delete('/:id', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    requireAdmin(req)
+    const id = parseId(req.params.id)
+    const ok = await userService.deleteUser(id)
+    if (!ok) throw ApiError.notFound('Пользователь не найден')
+    res.status(204).send()
+  } catch (e) {
+    next(e)
+  }
+})
+
+export default router
+
+
+================================================================================
+FILE: services/logic/src/routes/roles.routes.ts
+================================================================================
+
+import { Router, Request, Response, NextFunction } from 'express'
+import { pool } from '../config/database.js'
+import { ApiError } from '../utils/ApiError.js'
+
+const router = Router()
+
+function getRoleSlug(req: Request): string {
+  const v = req.headers['x-user-role-slug']
+  return typeof v === 'string' ? v : ''
+}
+
+/** Список ролей (для админа при создании пользователей). */
+router.get('/', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    if (getRoleSlug(req) !== 'admin') throw ApiError.forbidden('Доступ только для администратора')
+    const result = await pool.query(
+      'SELECT id, slug, name, description FROM roles ORDER BY id'
+    )
+    const data = result.rows.map((row: Record<string, unknown>) => ({
+      id: Number(row.id),
+      slug: String(row.slug),
+      name: String(row.name),
+      description: row.description != null ? String(row.description) : null,
+    }))
+    res.status(200).json({ data })
+  } catch (e) {
+    next(e)
+  }
+})
+
+export default router
+
+
+================================================================================
+FILE: services/logic/src/routes/orders.routes.ts
+================================================================================
+
+import { Router, Request, Response, NextFunction } from 'express'
+import * as orderService from '../services/order.service.js'
+import * as orderRepo from '../repositories/order.repository.js'
+import { validateBody } from '../middleware/validate.js'
+import { orderCreateSchema, orderUpdateStatusSchema } from '../validators/common.schemas.js'
+import { parseId, parseLimit, parseOffset } from '../utils/parseParams.js'
+import { requireRole } from '../middleware/requireRole.js'
+
+const router = Router()
+
+router.get('/pharmacy/:pharmacyId', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const pharmacyId = parseId(req.params.pharmacyId, 'pharmacyId')
+    const limit = parseLimit(req.query.limit)
+    const offset = parseOffset(req.query.offset)
+    const status = typeof req.query.status === 'string' ? req.query.status : undefined
+    const [data, total] = await Promise.all([
+      orderService.listOrdersByPharmacy(pharmacyId, limit, offset, status),
+      orderRepo.countByPharmacy(pharmacyId, status),
+    ])
+    res.status(200).json({ data, total })
+  } catch (e) {
+    next(e)
+  }
+})
+
+router.get('/:id', async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = parseId(req.params.id)
+    const order = await orderService.getOrderById(id)
+    res.status(200).json(order)
+  } catch (e) {
+    next(e)
+  }
+})
+
+router.post('/', requireRole('admin', 'manager', 'provisor', 'senior_provisor', 'pharmacist', 'cashier'), validateBody(orderCreateSchema), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const userId = req.headers['x-user-id'] ? Number(req.headers['x-user-id']) : undefined
+    const roleSlug = typeof req.headers['x-user-role-slug'] === 'string' ? req.headers['x-user-role-slug'] : undefined
+    const order = await orderService.createOrder(
+      { ...req.body, user_id: userId ?? req.body.user_id },
+      roleSlug
+    )
+    res.status(201).json(order)
+  } catch (e) {
+    next(e)
+  }
+})
+
+router.patch('/:id', requireRole('admin', 'manager', 'provisor', 'senior_provisor', 'pharmacist', 'cashier'), validateBody(orderUpdateStatusSchema), async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = parseId(req.params.id)
+    const { status } = req.body
+    const order = await orderService.updateOrderStatus(id, status)
+    res.status(200).json(order)
+  } catch (e) {
+    next(e)
+  }
+})
+
+export default router
+
+
+================================================================================
+FILE: services/logic/src/services/auth.service.ts
+================================================================================
+
+import bcrypt from 'bcrypt'
+import jwt from 'jsonwebtoken'
+import { config } from '../config/index.js'
+import * as userRepo from '../repositories/user.repository.js'
+import { ApiError } from '../utils/ApiError.js'
+import type { UserPayload } from '../types/api.types.js'
+
+const { secret, expiresIn } = config.jwt
+
+export interface LoginResult {
+  token: string
+  user: { id: number; email: string; fullName: string; roleId: number; roleSlug: string }
+}
+
+export async function login(email: string, password: string): Promise<LoginResult> {
+  const user = await userRepo.findByEmail(email)
+  if (!user) throw ApiError.unauthorized('Неверный email или пароль')
+  const match = await bcrypt.compare(password, user.password_hash)
+  if (!match) throw ApiError.unauthorized('Неверный email или пароль')
+  await userRepo.updateLastLogin(user.id)
+  const payload: UserPayload = {
+    id: user.id,
+    email: user.email,
+    fullName: user.full_name,
+    roleId: user.role_id,
+    roleSlug: user.role_slug,
+  }
+  const token = jwt.sign(payload, secret, { expiresIn } as jwt.SignOptions)
+  return {
+    token,
+    user: {
+      id: payload.id,
+      email: payload.email,
+      fullName: payload.fullName,
+      roleId: payload.roleId,
+      roleSlug: payload.roleSlug,
+    },
+  }
+}
+
+export function toPublicUser(payload: UserPayload): { id: number; email: string; fullName: string; roleId: number; roleSlug: string } {
+  return {
+    id: payload.id,
+    email: payload.email,
+    fullName: payload.fullName,
+    roleId: payload.roleId,
+    roleSlug: payload.roleSlug,
+  }
+}
+
+export async function register(
+  email: string,
+  password: string,
+  fullName: string,
+  roleId?: number
+): Promise<LoginResult> {
+  const existing = await userRepo.existsByEmail(email)
+  if (existing) throw ApiError.conflict('Пользователь с таким email уже зарегистрирован')
+  const password_hash = await bcrypt.hash(password, 10)
+  const user = await userRepo.create({
+    email: email.trim(),
+    password_hash,
+    full_name: fullName.trim(),
+    role_id: roleId,
+  })
+  const payload: UserPayload = {
+    id: user.id,
+    email: user.email,
+    fullName: user.full_name,
+    roleId: user.role_id,
+    roleSlug: user.role_slug,
+  }
+  const token = jwt.sign(payload, secret, { expiresIn } as jwt.SignOptions)
+  return {
+    token,
+    user: {
+      id: payload.id,
+      email: payload.email,
+      fullName: payload.fullName,
+      roleId: payload.roleId,
+      roleSlug: payload.roleSlug,
+    },
+  }
+}
+
+
+================================================================================
+FILE: services/logic/src/services/user.service.ts
+================================================================================
+
+import bcrypt from 'bcrypt'
+import * as userRepo from '../repositories/user.repository.js'
+import { ApiError } from '../utils/ApiError.js'
+import type { User } from '../types/api.types.js'
+
+export async function listUsers(): Promise<(User & { role_slug: string })[]> {
+  return userRepo.list()
+}
+
+export async function getUserById(id: number): Promise<(User & { role_slug: string }) | null> {
+  return userRepo.findById(id)
+}
+
+export interface CreateUserAdminInput {
+  email: string
+  password: string
+  full_name: string
+  role_id: number
+}
+
+export async function createUserAdmin(data: CreateUserAdminInput): Promise<User & { role_slug: string }> {
+  const existing = await userRepo.existsByEmail(data.email)
+  if (existing) throw ApiError.conflict('Пользователь с таким email уже существует')
+  const password_hash = await bcrypt.hash(data.password, 10)
+  return userRepo.create({
+    email: data.email.trim(),
+    password_hash,
+    full_name: data.full_name.trim(),
+    role_id: data.role_id,
+  })
+}
+
+export interface UpdateUserAdminInput {
+  full_name?: string
+  role_id?: number
+  password?: string
+  is_active?: boolean
+}
+
+export async function updateUserAdmin(id: number, data: UpdateUserAdminInput): Promise<(User & { role_slug: string }) | null> {
+  const user = await userRepo.findById(id)
+  if (!user) return null
+  const update: userRepo.UpdateUserInput = {}
+  if (data.full_name !== undefined) update.full_name = data.full_name
+  if (data.role_id !== undefined) update.role_id = data.role_id
+  if (data.is_active !== undefined) update.is_active = data.is_active
+  if (data.password !== undefined && data.password.trim()) {
+    update.password_hash = await bcrypt.hash(data.password.trim(), 10)
+  }
+  if (Object.keys(update).length === 0) return user
+  return userRepo.update(id, update)
+}
+
+export async function deleteUser(id: number): Promise<boolean> {
+  return userRepo.remove(id)
+}
+
+
+================================================================================
+FILE: services/logic/src/services/userPharmacies.service.ts
+================================================================================
+
+import * as employeeRepo from '../repositories/employee.repository.js'
+import * as pharmacyRepo from '../repositories/pharmacy.repository.js'
+import type { Pharmacy } from '../types/api.types.js'
+import { ApiError } from '../utils/ApiError.js'
+
+/**
+ * Список аптек, к которым пользователь имеет доступ (для РГА — только привязанные).
+ * Admin, analyst, manager — все аптеки (аналитика/отчёты); RGA — аптеки по employee->pharmacy_employees.
+ */
+export async function getPharmaciesForUser(userId: number, roleSlug: string): Promise<Pharmacy[]> {
+  if (roleSlug === 'admin' || roleSlug === 'analyst' || roleSlug === 'manager') {
+    return pharmacyRepo.list({ limit: 500, offset: 0 })
+  }
+  if (roleSlug === 'rga' || roleSlug === 'cashier' || roleSlug === 'senior_provisor') {
+    const employee = await employeeRepo.findByUserId(userId)
+    if (!employee) return []
+    const pharmacyIds = await employeeRepo.getPharmacyIds(employee.id)
+    if (pharmacyIds.length === 0) return []
+    return pharmacyRepo.listByIds(pharmacyIds)
+  }
+  return []
+}
+
+/**
+ * Может ли пользователь обращаться к данной аптеке (дашборд, планы и т.д.).
+ * Admin, analyst, manager — доступ ко всем аптекам (просмотр аналитики/показателей).
+ */
+export async function canAccessPharmacy(userId: number, roleSlug: string, pharmacyId: number): Promise<boolean> {
+  if (roleSlug === 'admin' || roleSlug === 'analyst' || roleSlug === 'manager') return true
+  if (roleSlug === 'rga' || roleSlug === 'cashier' || roleSlug === 'senior_provisor') {
+    const employee = await employeeRepo.findByUserId(userId)
+    if (!employee) return false
+    const pharmacyIds = await employeeRepo.getPharmacyIds(employee.id)
+    return pharmacyIds.includes(pharmacyId)
+  }
+  return false
+}
+
+export async function ensurePharmacyAccess(userId: number, roleSlug: string, pharmacyId: number): Promise<void> {
+  const ok = await canAccessPharmacy(userId, roleSlug, pharmacyId)
+  if (!ok) throw ApiError.forbidden('Нет доступа к этой аптеке')
+}
+
+
+================================================================================
+FILE: services/logic/src/services/order.service.ts
+================================================================================
+
+import * as orderRepo from '../repositories/order.repository.js'
+import * as productRepo from '../repositories/product.repository.js'
+import { ApiError } from '../utils/ApiError.js'
+import type { Order, OrderItem } from '../types/api.types.js'
+
+export async function listOrdersByPharmacy(pharmacyId: number, limit?: number, offset?: number, status?: string): Promise<Order[]> {
+  return orderRepo.listByPharmacy(pharmacyId, limit ?? 50, offset ?? 0, status)
+}
+
+export async function getOrderById(id: number): Promise<Order & { items: OrderItem[] }> {
+  const order = await orderRepo.findById(id)
+  if (!order) throw ApiError.notFound('Заказ не найден')
+  return order
+}
+
+/** roleSlug: кассир не может продавать рецептурные товары */
+export async function createOrder(data: orderRepo.CreateOrderInput, roleSlug?: string): Promise<Order & { items: OrderItem[] }> {
+  if (!data.items?.length) throw ApiError.badRequest('Заказ должен содержать хотя бы одну позицию')
+  if (roleSlug === 'cashier') {
+    for (const it of data.items) {
+      const product = await productRepo.findById(it.product_id)
+      if (product?.requires_prescription) {
+        throw ApiError.forbidden('Кассир не может продавать рецептурный товар. Обратитесь к фармацевту.')
+      }
+    }
+  }
+  try {
+    return await orderRepo.create(data)
+  } catch (e) {
+    if (e instanceof ApiError) throw e
+    const msg = e instanceof Error ? e.message : 'Ошибка при создании заказа'
+    throw ApiError.badRequest(msg, 'ORDER_CREATE_FAILED')
+  }
+}
+
+export async function updateOrderStatus(id: number, status: string): Promise<Order & { items: OrderItem[] }> {
+  const order = await orderRepo.updateStatus(id, status)
+  if (!order) throw ApiError.notFound('Заказ не найден')
+  if (!['pending', 'completed', 'cancelled'].includes(status)) {
+    throw ApiError.badRequest('Недопустимый статус')
+  }
+  return order
+}
+
+
+================================================================================
+FILE: services/logic/src/repositories/user.repository.ts
+================================================================================
+
+import { pool } from '../config/database.js'
+import type { User } from '../types/api.types.js'
+
+export async function findByEmail(email: string): Promise<(User & { password_hash: string; role_slug: string }) | null> {
+  const result = await pool.query(
+    `SELECT u.id, u.email, u.password_hash, u.full_name, u.role_id, u.is_active, u.created_at, u.updated_at, r.slug AS role_slug
+     FROM users u
+     JOIN roles r ON r.id = u.role_id
+     WHERE LOWER(u.email) = LOWER($1) AND u.is_active = TRUE`,
+    [email]
+  )
+  const row = result.rows[0]
+  if (!row) return null
+  return {
+    id: Number(row.id),
+    email: row.email,
+    password_hash: row.password_hash,
+    full_name: row.full_name,
+    role_id: row.role_id,
+    is_active: row.is_active,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    role_slug: row.role_slug,
+  }
+}
+
+export async function updateLastLogin(userId: number): Promise<void> {
+  await pool.query(
+    'UPDATE users SET last_login_at = NOW() WHERE id = $1',
+    [userId]
+  )
+}
+
+export interface CreateUserInput {
+  email: string
+  password_hash: string
+  full_name: string
+  role_id?: number
+}
+
+export async function create(data: CreateUserInput): Promise<User & { role_slug: string }> {
+  const roleId = data.role_id ?? 3
+  const result = await pool.query(
+    `INSERT INTO users (email, password_hash, full_name, role_id)
+     VALUES ($1, $2, $3, $4)
+     RETURNING id, email, full_name, role_id, is_active, created_at, updated_at`,
+    [data.email.toLowerCase().trim(), data.password_hash, data.full_name, roleId]
+  )
+  const row = result.rows[0]
+  const roleResult = await pool.query('SELECT slug FROM roles WHERE id = $1', [roleId])
+  const roleSlug = roleResult.rows[0]?.slug ?? 'pharmacist'
+  return {
+    id: Number(row.id),
+    email: row.email,
+    full_name: row.full_name,
+    role_id: row.role_id,
+    is_active: row.is_active,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    role_slug: roleSlug,
+  }
+}
+
+export async function existsByEmail(email: string): Promise<boolean> {
+  const result = await pool.query(
+    'SELECT 1 FROM users WHERE LOWER(email) = LOWER($1)',
+    [email]
+  )
+  return result.rows.length > 0
+}
+
+export async function list(): Promise<(User & { role_slug: string })[]> {
+  const result = await pool.query(
+    `SELECT u.id, u.email, u.full_name, u.role_id, u.is_active, u.created_at, u.updated_at, r.slug AS role_slug
+     FROM users u
+     JOIN roles r ON r.id = u.role_id
+     ORDER BY u.email`
+  )
+  return result.rows.map((row: Record<string, unknown>) => ({
+    id: Number(row.id),
+    email: String(row.email),
+    full_name: String(row.full_name),
+    role_id: Number(row.role_id),
+    is_active: Boolean(row.is_active),
+    created_at: String(row.created_at),
+    updated_at: String(row.updated_at),
+    role_slug: String(row.role_slug),
+  }))
+}
+
+export async function findById(id: number): Promise<(User & { role_slug: string }) | null> {
+  const result = await pool.query(
+    `SELECT u.id, u.email, u.full_name, u.role_id, u.is_active, u.created_at, u.updated_at, r.slug AS role_slug
+     FROM users u
+     JOIN roles r ON r.id = u.role_id
+     WHERE u.id = $1`,
+    [id]
+  )
+  const row = result.rows[0]
+  if (!row) return null
+  return {
+    id: Number(row.id),
+    email: row.email,
+    full_name: row.full_name,
+    role_id: row.role_id,
+    is_active: row.is_active,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    role_slug: row.role_slug,
+  }
+}
+
+export interface UpdateUserInput {
+  full_name?: string
+  role_id?: number
+  password_hash?: string
+  is_active?: boolean
+}
+
+export async function update(id: number, data: UpdateUserInput): Promise<(User & { role_slug: string }) | null> {
+  const fields: string[] = []
+  const values: unknown[] = []
+  let idx = 1
+  if (data.full_name !== undefined) { fields.push(`full_name = $${idx++}`); values.push(data.full_name) }
+  if (data.role_id !== undefined) { fields.push(`role_id = $${idx++}`); values.push(data.role_id) }
+  if (data.password_hash !== undefined) { fields.push(`password_hash = $${idx++}`); values.push(data.password_hash) }
+  if (data.is_active !== undefined) { fields.push(`is_active = $${idx++}`); values.push(data.is_active) }
+  if (fields.length === 0) return findById(id)
+  values.push(id)
+  await pool.query(
+    `UPDATE users SET ${fields.join(', ')}, updated_at = NOW() WHERE id = $${idx}`,
+    values
+  )
+  return findById(id)
+}
+
+export async function remove(id: number): Promise<boolean> {
+  const result = await pool.query('DELETE FROM users WHERE id = $1', [id])
+  return (result.rowCount ?? 0) > 0
+}
+
+
+================================================================================
+FILE: services/logic/src/repositories/pharmacy.repository.ts
+================================================================================
+
+import { pool } from '../config/database.js'
+import type { Pharmacy } from '../types/api.types.js'
+
+export interface ListPharmaciesFilters {
+  status?: string
+  city?: string
+  search?: string
+  limit?: number
+  offset?: number
+}
+
+export async function list(filters: ListPharmaciesFilters): Promise<Pharmacy[]> {
+  const { status, city, search, limit = 50, offset = 0 } = filters
+  const conditions: string[] = []
+  const params: unknown[] = []
+  let idx = 1
+
+  if (status) {
+    conditions.push(`p.status = $${idx++}`)
+    params.push(status)
+  }
+  if (city) {
+    conditions.push(`p.city = $${idx++}`)
+    params.push(city)
+  }
+  if (search?.trim()) {
+    conditions.push(`(p.name ILIKE $${idx} OR p.address ILIKE $${idx} OR p.city ILIKE $${idx})`)
+    params.push(`%${search.trim()}%`)
+    idx++
+  }
+  params.push(limit, offset)
+  const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
+  const result = await pool.query(
+    `SELECT id, name, address, city, phone, status, working_hours, created_at, updated_at
+     FROM pharmacies p
+     ${where}
+     ORDER BY p.name
+     LIMIT $${idx} OFFSET $${idx + 1}`,
+    params
+  )
+  return result.rows.map((row: Record<string, unknown>) => ({
+    id: Number(row.id),
+    name: String(row.name),
+    address: row.address != null ? String(row.address) : null,
+    city: row.city != null ? String(row.city) : null,
+    phone: row.phone != null ? String(row.phone) : null,
+    status: String(row.status),
+    working_hours: row.working_hours != null ? String(row.working_hours) : null,
+    created_at: String(row.created_at),
+    updated_at: String(row.updated_at),
+  }))
+}
+
+/** Список аптек по списку id (порядок как в ids). */
+export async function listByIds(ids: number[]): Promise<Pharmacy[]> {
+  if (ids.length === 0) return []
+  const placeholders = ids.map((_, i) => `$${i + 1}`).join(', ')
+  const result = await pool.query(
+    `SELECT id, name, address, city, phone, status, working_hours, created_at, updated_at
+     FROM pharmacies WHERE id IN (${placeholders}) ORDER BY name`,
+    ids
+  )
+  return result.rows.map((row: Record<string, unknown>) => ({
+    id: Number(row.id),
+    name: String(row.name),
+    address: row.address != null ? String(row.address) : null,
+    city: row.city != null ? String(row.city) : null,
+    phone: row.phone != null ? String(row.phone) : null,
+    status: String(row.status),
+    working_hours: row.working_hours != null ? String(row.working_hours) : null,
+    created_at: String(row.created_at),
+    updated_at: String(row.updated_at),
+  }))
+}
+
+export async function findById(id: number): Promise<Pharmacy | null> {
+  const result = await pool.query(
+    `SELECT id, name, address, city, phone, status, working_hours, created_at, updated_at
+     FROM pharmacies WHERE id = $1`,
+    [id]
+  )
+  const row = result.rows[0]
+  if (!row) return null
+  return {
+    id: Number(row.id),
+    name: row.name,
+    address: row.address,
+    city: row.city,
+    phone: row.phone,
+    status: row.status,
+    working_hours: row.working_hours,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  }
+}
+
+export interface CreatePharmacyInput {
+  name: string
+  address?: string
+  city?: string
+  phone?: string
+  status?: string
+  working_hours?: string
+}
+
+export async function create(data: CreatePharmacyInput): Promise<Pharmacy> {
+  const result = await pool.query(
+    `INSERT INTO pharmacies (name, address, city, phone, status, working_hours)
+     VALUES ($1, $2, $3, $4, $5, $6)
+     RETURNING id, name, address, city, phone, status, working_hours, created_at, updated_at`,
+    [
+      data.name,
+      data.address ?? null,
+      data.city ?? null,
+      data.phone ?? null,
+      data.status ?? 'active',
+      data.working_hours ?? null,
+    ]
+  )
+  const row = result.rows[0]
+  return {
+    id: Number(row.id),
+    name: row.name,
+    address: row.address,
+    city: row.city,
+    phone: row.phone,
+    status: row.status,
+    working_hours: row.working_hours,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  }
+}
+
+export interface UpdatePharmacyInput {
+  name?: string
+  address?: string
+  city?: string
+  phone?: string
+  status?: string
+  working_hours?: string
+}
+
+export async function update(id: number, data: UpdatePharmacyInput): Promise<Pharmacy | null> {
+  const fields: string[] = []
+  const values: unknown[] = []
+  let idx = 1
+  if (data.name !== undefined) { fields.push(`name = $${idx++}`); values.push(data.name) }
+  if (data.address !== undefined) { fields.push(`address = $${idx++}`); values.push(data.address) }
+  if (data.city !== undefined) { fields.push(`city = $${idx++}`); values.push(data.city) }
+  if (data.phone !== undefined) { fields.push(`phone = $${idx++}`); values.push(data.phone) }
+  if (data.status !== undefined) { fields.push(`status = $${idx++}`); values.push(data.status) }
+  if (data.working_hours !== undefined) { fields.push(`working_hours = $${idx++}`); values.push(data.working_hours) }
+  if (fields.length === 0) return findById(id)
+  values.push(id)
+  const result = await pool.query(
+    `UPDATE pharmacies SET ${fields.join(', ')} WHERE id = $${idx}
+     RETURNING id, name, address, city, phone, status, working_hours, created_at, updated_at`,
+    values
+  )
+  const row = result.rows[0]
+  if (!row) return null
+  return {
+    id: Number(row.id),
+    name: row.name,
+    address: row.address,
+    city: row.city,
+    phone: row.phone,
+    status: row.status,
+    working_hours: row.working_hours,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+  }
+}
+
+export async function remove(id: number): Promise<boolean> {
+  const result = await pool.query('DELETE FROM pharmacies WHERE id = $1', [id])
+  return (result.rowCount ?? 0) > 0
+}
+
+
+================================================================================
+FILE: services/logic/src/repositories/employee.repository.ts
+================================================================================
+
+import { pool } from '../config/database.js'
+import type { Employee } from '../types/api.types.js'
+
+export interface ListEmployeesFilters {
+  role_slug?: string
+  is_active?: boolean
+  pharmacy_id?: number
+  search?: string
+  limit?: number
+  offset?: number
+}
+
+function rowToEmployee(row: Record<string, unknown>): Employee {
+  return {
+    id: Number(row.id),
+    full_name: String(row.full_name),
+    role_slug: String(row.role_slug),
+    phone: row.phone != null ? String(row.phone) : null,
+    is_active: Boolean(row.is_active),
+    created_at: String(row.created_at),
+    updated_at: String(row.updated_at),
+  }
+}
+
+export async function count(filters: ListEmployeesFilters = {}): Promise<number> {
+  const { role_slug, is_active, pharmacy_id, search } = filters
+  const conditions: string[] = []
+  const params: unknown[] = []
+  let idx = 1
+  let from = 'employees e'
+  if (pharmacy_id) {
+    from += ' JOIN pharmacy_employees pe ON pe.employee_id = e.id AND pe.pharmacy_id = $' + idx
+    params.push(pharmacy_id)
+    idx++
+  }
+  if (role_slug) { conditions.push(`e.role_slug = $${idx++}`); params.push(role_slug) }
+  if (is_active !== undefined) { conditions.push(`e.is_active = $${idx++}`); params.push(is_active) }
+  if (search?.trim()) { conditions.push(`(e.full_name ILIKE $${idx} OR e.phone ILIKE $${idx})`); params.push(`%${search.trim()}%`); idx++ }
+  const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
+  const r = await pool.query(`SELECT COUNT(DISTINCT e.id)::int AS total FROM ${from} ${where}`, params)
+  return r.rows[0]?.total ?? 0
+}
+
+export async function list(filters: ListEmployeesFilters = {}): Promise<Employee[]> {
+  const { role_slug, is_active, pharmacy_id, search, limit = 50, offset = 0 } = filters
+  const conditions: string[] = []
+  const params: unknown[] = []
+  let idx = 1
+
+  let from = 'employees e'
+  if (pharmacy_id) {
+    from += ' JOIN pharmacy_employees pe ON pe.employee_id = e.id AND pe.pharmacy_id = $' + idx
+    params.push(pharmacy_id)
+    idx++
+  }
+  if (role_slug) {
+    conditions.push(`e.role_slug = $${idx++}`)
+    params.push(role_slug)
+  }
+  if (is_active !== undefined) {
+    conditions.push(`e.is_active = $${idx++}`)
+    params.push(is_active)
+  }
+  if (search?.trim()) {
+    conditions.push(`(e.full_name ILIKE $${idx} OR e.phone ILIKE $${idx})`)
+    params.push(`%${search.trim()}%`)
+    idx++
+  }
+  params.push(limit, offset)
+  const where = conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''
+  const result = await pool.query(
+    `SELECT DISTINCT e.id, e.full_name, e.role_slug, e.phone, e.is_active, e.created_at, e.updated_at
+     FROM ${from}
+     ${where}
+     ORDER BY e.full_name
+     LIMIT $${idx} OFFSET $${idx + 1}`,
+    params
+  )
+  return result.rows.map((r: Record<string, unknown>) => rowToEmployee(r))
+}
+
+export async function findById(id: number): Promise<Employee | null> {
+  const result = await pool.query(
+    `SELECT id, full_name, role_slug, phone, is_active, created_at, updated_at
+     FROM employees WHERE id = $1`,
+    [id]
+  )
+  const row = result.rows[0]
+  if (!row) return null
+  return rowToEmployee(row)
+}
+
+/** Сотрудник по привязке к учётной записи (для РГА и др.). Возвращает null, если столбец user_id отсутствует (миграция 003 не применена). */
+export async function findByUserId(userId: number): Promise<Employee | null> {
+  try {
+    const result = await pool.query(
+      `SELECT id, full_name, role_slug, phone, is_active, created_at, updated_at
+       FROM employees WHERE user_id = $1`,
+      [userId]
+    )
+    const row = result.rows[0]
+    if (!row) return null
+    return rowToEmployee(row)
+  } catch (e) {
+    const code = (e as { code?: string })?.code
+    if (code === '42703' || (typeof (e as Error)?.message === 'string' && (e as Error).message.includes('user_id'))) {
+      return null
+    }
+    throw e
+  }
+}
+
+export async function getPharmacyIds(employeeId: number): Promise<number[]> {
+  const result = await pool.query(
+    'SELECT pharmacy_id FROM pharmacy_employees WHERE employee_id = $1',
+    [employeeId]
+  )
+  return result.rows.map((r: Record<string, unknown>) => Number(r.pharmacy_id))
+}
+
+export interface CreateEmployeeInput {
+  full_name: string
+  role_slug: string
+  phone?: string
+  is_active?: boolean
+}
+
+export async function create(data: CreateEmployeeInput): Promise<Employee> {
+  const result = await pool.query(
+    `INSERT INTO employees (full_name, role_slug, phone, is_active)
+     VALUES ($1, $2, $3, $4)
+     RETURNING id, full_name, role_slug, phone, is_active, created_at, updated_at`,
+    [
+      data.full_name,
+      data.role_slug,
+      data.phone ?? null,
+      data.is_active ?? true,
+    ]
+  )
+  return rowToEmployee(result.rows[0])
+}
+
+export interface UpdateEmployeeInput {
+  full_name?: string
+  role_slug?: string
+  phone?: string
+  is_active?: boolean
+}
+
+export async function update(id: number, data: UpdateEmployeeInput): Promise<Employee | null> {
+  const fields: string[] = []
+  const values: unknown[] = []
+  let i = 1
+  if (data.full_name !== undefined) { fields.push(`full_name = $${i++}`); values.push(data.full_name) }
+  if (data.role_slug !== undefined) { fields.push(`role_slug = $${i++}`); values.push(data.role_slug) }
+  if (data.phone !== undefined) { fields.push(`phone = $${i++}`); values.push(data.phone) }
+  if (data.is_active !== undefined) { fields.push(`is_active = $${i++}`); values.push(data.is_active) }
+  if (fields.length === 0) return findById(id)
+  values.push(id)
+  const result = await pool.query(
+    `UPDATE employees SET ${fields.join(', ')} WHERE id = $${i}
+     RETURNING id, full_name, role_slug, phone, is_active, created_at, updated_at`,
+    values
+  )
+  const row = result.rows[0]
+  return row ? rowToEmployee(row) : null
+}
+
+export async function remove(id: number): Promise<boolean> {
+  const result = await pool.query('DELETE FROM employees WHERE id = $1', [id])
+  return (result.rowCount ?? 0) > 0
+}
+
+export async function assignToPharmacy(employeeId: number, pharmacyId: number): Promise<void> {
+  await pool.query(
+    `INSERT INTO pharmacy_employees (pharmacy_id, employee_id) VALUES ($1, $2)
+     ON CONFLICT (pharmacy_id, employee_id) DO NOTHING`,
+    [pharmacyId, employeeId]
+  )
+}
+
+export async function unassignFromPharmacy(employeeId: number, pharmacyId: number): Promise<boolean> {
+  const result = await pool.query(
+    'DELETE FROM pharmacy_employees WHERE employee_id = $1 AND pharmacy_id = $2',
+    [employeeId, pharmacyId]
+  )
+  return (result.rowCount ?? 0) > 0
+}
+
+
+================================================================================
+FILE: services/logic/src/repositories/order.repository.ts
+================================================================================
+
+import { pool } from '../config/database.js'
+import type { Order, OrderItem } from '../types/api.types.js'
+import { ApiError } from '../utils/ApiError.js'
+
+export interface CreateOrderItemInput {
+  product_id: number
+  quantity: number
+  price: string
+  prescription_doctor?: string | null
+  prescription_date?: string | null
+  prescription_number?: string | null
+}
+
+export interface CreateOrderInput {
+  pharmacy_id: number
+  client_id?: number
+  user_id?: number
+  items: CreateOrderItemInput[]
+}
+
+export async function countByPharmacy(pharmacyId: number, status?: string): Promise<number> {
+  const params: unknown[] = [pharmacyId]
+  let q = 'SELECT COUNT(*)::int AS total FROM orders WHERE pharmacy_id = $1'
+  if (status) { params.push(status); q += ' AND status = $2' }
+  const r = await pool.query(q, params)
+  return r.rows[0]?.total ?? 0
+}
+
+export async function listByPharmacy(pharmacyId: number, limit = 50, offset = 0, status?: string): Promise<Order[]> {
+  let query = `SELECT id, pharmacy_id, client_id, user_id, total, status, created_at, updated_at FROM orders WHERE pharmacy_id = $1`
+  const params: unknown[] = [pharmacyId]
+  if (status) {
+    params.push(status)
+    query += ` AND status = $2`
+  }
+  const limitIdx = params.length + 1
+  const offsetIdx = params.length + 2
+  params.push(limit, offset)
+  query += ` ORDER BY created_at DESC LIMIT $${limitIdx} OFFSET $${offsetIdx}`
+  const result = await pool.query(query, params)
+  return result.rows.map((row: Record<string, unknown>) => ({
+    id: Number(row.id),
+    pharmacy_id: Number(row.pharmacy_id),
+    client_id: row.client_id != null ? Number(row.client_id) : null,
+    user_id: row.user_id != null ? Number(row.user_id) : null,
+    total: String(row.total),
+    status: String(row.status),
+    created_at: String(row.created_at),
+    updated_at: String(row.updated_at),
+  }))
+}
+
+function isUndefinedColumnError(e: unknown): boolean {
+  const code = (e as { code?: string })?.code
+  return code === '42703' || (typeof (e as Error)?.message === 'string' && (e as Error).message.includes('не существует'))
+}
+
+export async function findById(id: number): Promise<(Order & { items: OrderItem[] }) | null> {
+  const orderResult = await pool.query(
+    `SELECT id, pharmacy_id, client_id, user_id, total, status, created_at, updated_at FROM orders WHERE id = $1`,
+    [id]
+  )
+  const row = orderResult.rows[0]
+  if (!row) return null
+  let itemsResult: { rows: Record<string, unknown>[] }
+  try {
+    itemsResult = await pool.query(
+      `SELECT oi.id, oi.order_id, oi.product_id, oi.quantity, oi.price,
+              oi.prescription_doctor, oi.prescription_date, oi.prescription_number,
+              p.name AS product_name
+       FROM order_items oi
+       LEFT JOIN products p ON p.id = oi.product_id
+       WHERE oi.order_id = $1`,
+      [id]
+    )
+  } catch (e) {
+    if (isUndefinedColumnError(e)) {
+      itemsResult = await pool.query(
+        `SELECT oi.id, oi.order_id, oi.product_id, oi.quantity, oi.price, p.name AS product_name
+         FROM order_items oi LEFT JOIN products p ON p.id = oi.product_id WHERE oi.order_id = $1`,
+        [id]
+      )
+    } else throw e
+  }
+  const order: Order & { items: OrderItem[] } = {
+    id: Number(row.id),
+    pharmacy_id: Number(row.pharmacy_id),
+    client_id: row.client_id != null ? Number(row.client_id) : null,
+    user_id: row.user_id != null ? Number(row.user_id) : null,
+    total: String(row.total),
+    status: row.status,
+    created_at: row.created_at,
+    updated_at: row.updated_at,
+    items: itemsResult.rows.map((i: Record<string, unknown>) => ({
+      id: Number(i.id),
+      order_id: Number(i.order_id),
+      product_id: Number(i.product_id),
+      quantity: Number(i.quantity),
+      price: String(i.price),
+      prescription_doctor: i.prescription_doctor != null ? String(i.prescription_doctor) : null,
+      prescription_date: i.prescription_date != null ? String(i.prescription_date) : null,
+      prescription_number: i.prescription_number != null ? String(i.prescription_number) : null,
+      product_name: i.product_name != null ? String(i.product_name) : undefined,
+    })),
+  }
+  return order
+}
+
+/** Внутренняя реализация: при withPrescriptionCols=false не используем столбцы рецепта в order_items (если миграция 004 не применена). */
+async function createOrderTx(data: CreateOrderInput, withPrescriptionCols: boolean): Promise<Order & { items: OrderItem[] }> {
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+
+    for (const it of data.items) {
+      const check = await client.query(
+        `SELECT quantity FROM pharmacy_product_balance
+         WHERE pharmacy_id = $1 AND product_id = $2
+         FOR UPDATE`,
+        [data.pharmacy_id, it.product_id]
+      )
+      const row = check.rows[0]
+      const available = row ? Number(row.quantity) : 0
+      if (available < it.quantity) {
+        throw ApiError.badRequest(
+          `Недостаточно товара (product_id=${it.product_id}): есть ${available}, нужно ${it.quantity}`
+        )
+      }
+    }
+
+    const total = data.items.reduce((sum, it) => sum + Number(it.price) * it.quantity, 0).toFixed(2)
+    const orderResult = await client.query(
+      `INSERT INTO orders (pharmacy_id, client_id, user_id, total, status)
+       VALUES ($1, $2, $3, $4, 'completed')
+       RETURNING id, pharmacy_id, client_id, user_id, total, status, created_at, updated_at`,
+      [data.pharmacy_id, data.client_id ?? null, data.user_id ?? null, total]
+    )
+    const orderRow = orderResult.rows[0]
+    const orderId = Number(orderRow.id)
+
+    if (withPrescriptionCols) {
+      for (const it of data.items) {
+        await client.query(
+          `INSERT INTO order_items (order_id, product_id, quantity, price, prescription_doctor, prescription_date, prescription_number)
+           VALUES ($1, $2, $3, $4, $5, $6::date, $7)`,
+          [
+            orderId,
+            it.product_id,
+            it.quantity,
+            it.price,
+            it.prescription_doctor ?? null,
+            it.prescription_date ?? null,
+            it.prescription_number ?? null,
+          ]
+        )
+      }
+    } else {
+      for (const it of data.items) {
+        await client.query(
+          `INSERT INTO order_items (order_id, product_id, quantity, price) VALUES ($1, $2, $3, $4)`,
+          [orderId, it.product_id, it.quantity, it.price]
+        )
+      }
+    }
+
+    for (const it of data.items) {
+      await client.query(
+        `UPDATE pharmacy_product_balance
+         SET quantity = quantity - $3, updated_at = NOW()
+         WHERE pharmacy_id = $1 AND product_id = $2`,
+        [data.pharmacy_id, it.product_id, it.quantity]
+      )
+    }
+    await client.query('COMMIT')
+    const created = await findById(orderId)
+    if (!created) throw ApiError.internal('Заказ не найден сразу после создания')
+    return created
+  } catch (e) {
+    await client.query('ROLLBACK').catch(() => null)
+    throw e
+  } finally {
+    client.release()
+  }
+}
+
+export async function create(data: CreateOrderInput): Promise<Order & { items: OrderItem[] }> {
+  try {
+    return await createOrderTx(data, true)
+  } catch (e) {
+    if (isUndefinedColumnError(e)) {
+      return await createOrderTx(data, false)
+    }
+    throw e
+  }
+}
+
+export async function updateStatus(id: number, newStatus: string): Promise<(Order & { items: OrderItem[] }) | null> {
+  const order = await findById(id)
+  if (!order) return null
+  const oldStatus = order.status
+  if (oldStatus === newStatus) return order
+  if (!['pending', 'completed', 'cancelled'].includes(newStatus)) return null
+
+  const client = await pool.connect()
+  try {
+    await client.query('BEGIN')
+    if (oldStatus === 'completed' && newStatus === 'cancelled') {
+      const itemsResult = await client.query(
+        'SELECT product_id, quantity FROM order_items WHERE order_id = $1',
+        [id]
+      )
+      for (const row of itemsResult.rows) {
+        await client.query(
+          `INSERT INTO pharmacy_product_balance (pharmacy_id, product_id, quantity)
+           VALUES ($1, $2, $3)
+           ON CONFLICT (pharmacy_id, product_id)
+           DO UPDATE SET quantity = pharmacy_product_balance.quantity + $3, updated_at = NOW()`,
+          [order.pharmacy_id, row.product_id, row.quantity]
+        )
+      }
+    }
+    await client.query(
+      `UPDATE orders SET status = $1 WHERE id = $2`,
+      [newStatus, id]
+    )
+    await client.query('COMMIT')
+    return findById(id)
+  } catch (e) {
+    await client.query('ROLLBACK')
+    throw e
+  } finally {
+    client.release()
+  }
+}
+
+
+================================================================================
+FILE: services/logic/src/repositories/product.repository.ts
+================================================================================
+
+import { pool } from '../config/database.js'
+import type { Product } from '../types/api.types.js'
+
+const PRODUCT_COLS_FULL = 'id, name, barcode, unit, default_price, COALESCE(requires_prescription, false) AS requires_prescription, created_at, updated_at'
+const PRODUCT_COLS_MIN = 'id, name, barcode, unit, default_price, created_at, updated_at'
+
+function rowToProduct(row: Record<string, unknown>): Product {
+  return {
+    id: Number(row.id),
+    name: String(row.name),
+    barcode: String(row.barcode),
+    unit: String(row.unit ?? 'шт.'),
+    default_price: String(row.default_price),
+    requires_prescription: row.requires_prescription !== undefined ? Boolean(row.requires_prescription) : false,
+    created_at: String(row.created_at),
+    updated_at: String(row.updated_at),
+  }
+}
+
+function isUndefinedColumnError(e: unknown): boolean {
+  const code = (e as { code?: string })?.code
+  return code === '42703' || (typeof (e as Error)?.message === 'string' && (e as Error).message.includes('не существует'))
+}
+
+export async function count(search?: string): Promise<number> {
+  const params: unknown[] = []
+  let q = 'SELECT COUNT(*)::int AS total FROM products'
+  if (search?.trim()) {
+    params.push(`%${search.trim()}%`)
+    q += ' WHERE name ILIKE $1 OR barcode ILIKE $1'
+  }
+  const r = await pool.query(q, params)
+  return r.rows[0]?.total ?? 0
+}
+
+export async function list(limit = 50, offset = 0, search?: string): Promise<Product[]> {
+  const params: unknown[] = []
+  let baseQuery = `SELECT ${PRODUCT_COLS_FULL} FROM products`
+  if (search?.trim()) {
+    params.push(`%${search.trim()}%`)
+    baseQuery += ` WHERE name ILIKE $1 OR barcode ILIKE $1`
+  }
+  const idx = params.length + 1
+  const tail = ` ORDER BY name LIMIT $${idx} OFFSET $${idx + 1}`
+  params.push(limit, offset)
+  try {
+    const result = await pool.query(baseQuery + tail, params)
+    return result.rows.map((row: Record<string, unknown>) => rowToProduct(row))
+  } catch (e) {
+    if (isUndefinedColumnError(e)) {
+      const minQuery = `SELECT ${PRODUCT_COLS_MIN} FROM products` + (search?.trim() ? ` WHERE name ILIKE $1 OR barcode ILIKE $1` : '') + tail
+      const result = await pool.query(minQuery, params)
+      return result.rows.map((row: Record<string, unknown>) => rowToProduct(row))
+    }
+    throw e
+  }
+}
+
+export async function findById(id: number): Promise<Product | null> {
+  try {
+    const result = await pool.query(
+      `SELECT ${PRODUCT_COLS_FULL} FROM products WHERE id = $1`,
+      [id]
+    )
+    const row = result.rows[0]
+    if (!row) return null
+    return rowToProduct(row)
+  } catch (e) {
+    if (isUndefinedColumnError(e)) {
+      const result = await pool.query(`SELECT ${PRODUCT_COLS_MIN} FROM products WHERE id = $1`, [id])
+      const row = result.rows[0]
+      if (!row) return null
+      return rowToProduct(row)
+    }
+    throw e
+  }
+}
+
+export async function findByBarcode(barcode: string): Promise<Product | null> {
+  try {
+    const result = await pool.query(
+      `SELECT ${PRODUCT_COLS_FULL} FROM products WHERE barcode = $1`,
+      [barcode]
+    )
+    const row = result.rows[0]
+    if (!row) return null
+    return rowToProduct(row)
+  } catch (e) {
+    if (isUndefinedColumnError(e)) {
+      const result = await pool.query(`SELECT ${PRODUCT_COLS_MIN} FROM products WHERE barcode = $1`, [barcode])
+      const row = result.rows[0]
+      if (!row) return null
+      return rowToProduct(row)
+    }
+    throw e
+  }
+}
+
+export interface CreateProductInput {
+  name: string
+  barcode: string
+  unit?: string
+  default_price?: number
+  requires_prescription?: boolean
+}
+
+export async function create(data: CreateProductInput): Promise<Product> {
+  try {
+    const result = await pool.query(
+      `INSERT INTO products (name, barcode, unit, default_price, requires_prescription)
+       VALUES ($1, $2, $3, $4, COALESCE($5, false))
+       RETURNING id, name, barcode, unit, default_price, COALESCE(requires_prescription, false) AS requires_prescription, created_at, updated_at`,
+      [data.name, data.barcode, data.unit ?? 'шт.', data.default_price ?? 0, data.requires_prescription ?? false]
+    )
+    return rowToProduct(result.rows[0])
+  } catch (e) {
+    if (isUndefinedColumnError(e)) {
+      const result = await pool.query(
+        `INSERT INTO products (name, barcode, unit, default_price)
+         VALUES ($1, $2, $3, $4)
+         RETURNING id, name, barcode, unit, default_price, created_at, updated_at`,
+        [data.name, data.barcode, data.unit ?? 'шт.', data.default_price ?? 0]
+      )
+      return rowToProduct(result.rows[0])
+    }
+    throw e
+  }
+}
+
+export async function update(id: number, data: { name?: string; barcode?: string; unit?: string; default_price?: number; requires_prescription?: boolean }): Promise<Product | null> {
+  const fields: string[] = []
+  const values: unknown[] = []
+  let idx = 1
+  if (data.name !== undefined) { fields.push(`name = $${idx++}`); values.push(data.name) }
+  if (data.barcode !== undefined) { fields.push(`barcode = $${idx++}`); values.push(data.barcode) }
+  if (data.unit !== undefined) { fields.push(`unit = $${idx++}`); values.push(data.unit) }
+  if (data.default_price !== undefined) { fields.push(`default_price = $${idx++}`); values.push(data.default_price) }
+  if (data.requires_prescription !== undefined) { fields.push(`requires_prescription = $${idx++}`); values.push(data.requires_prescription) }
+  if (fields.length === 0) return findById(id)
+  values.push(id)
+  try {
+    const result = await pool.query(
+      `UPDATE products SET ${fields.join(', ')} WHERE id = $${idx} RETURNING ${PRODUCT_COLS_FULL}`,
+      values
+    )
+    const row = result.rows[0]
+    if (!row) return null
+    return rowToProduct(row)
+  } catch (e) {
+    if (isUndefinedColumnError(e) && data.requires_prescription !== undefined) {
+      const f2 = fields.filter((f) => !f.startsWith('requires_prescription'))
+      const v2 = [...fields.map((_, i) => i).filter((i) => !fields[i].startsWith('requires_prescription')).map((i) => values[i]), id]
+      if (f2.length === 0) return findById(id)
+      const result = await pool.query(
+        `UPDATE products SET ${f2.join(', ')} WHERE id = $${f2.length + 1} RETURNING ${PRODUCT_COLS_MIN}`,
+        v2
+      )
+      const row = result.rows[0]
+      if (!row) return null
+      return rowToProduct(row)
+    }
+    throw e
+  }
+}
+
+export async function remove(id: number): Promise<boolean> {
+  const result = await pool.query('DELETE FROM products WHERE id = $1', [id])
+  return (result.rowCount ?? 0) > 0
+}
+
+
+================================================================================
+FILE: services/logic/src/validators/auth.schemas.ts
+================================================================================
+
+import { z } from 'zod'
+
+export const loginSchema = z.object({
+  email: z.string().email('Некорректный email').min(1, 'Email обязателен'),
+  password: z.string().min(1, 'Пароль обязателен'),
+})
+
+export const registerSchema = z.object({
+  email: z.string().email('Некорректный email').min(1, 'Email обязателен'),
+  password: z.string().min(6, 'Пароль не менее 6 символов'),
+  full_name: z.string().min(1, 'ФИО обязательно').max(255),
+  role_id: z.coerce.number().optional(),
+})
+
+export const userCreateAdminSchema = z.object({
+  email: z.string().email('Некорректный email').min(1, 'Email обязателен'),
+  password: z.string().min(6, 'Пароль не менее 6 символов'),
+  full_name: z.string().min(1, 'ФИО обязательно').max(255),
+  role_id: z.coerce.number().int().positive('Укажите роль'),
+})
+
+export const userUpdateAdminSchema = z.object({
+  full_name: z.string().min(1).max(255).optional(),
+  role_id: z.coerce.number().int().positive().optional(),
+  password: z.string().min(6).optional().nullable(),
+  is_active: z.boolean().optional(),
+})
+
+export type LoginInput = z.infer<typeof loginSchema>
+export type RegisterInput = z.infer<typeof registerSchema>
+
+
+================================================================================
+FILE: services/logic/src/validators/common.schemas.ts
+================================================================================
+
+import { z } from 'zod'
+
+const phoneSchema = z
+  .string()
+  .max(32, 'Телефон не более 32 символов')
+  .optional()
+  .nullable()
+  .refine(
+    (v) => {
+      if (!v || !v.trim()) return true
+      const digits = v.replace(/\D/g, '')
+      return /^[+\d\s\-()]+$/.test(v.trim()) && digits.length >= 10 && digits.length <= 11
+    },
+    { message: 'Некорректный номер телефона (10–11 цифр, допускаются +7, 8, пробелы, дефисы, скобки)' }
+  )
+
+export const pharmacyCreateSchema = z.object({
+  name: z.string().min(1, 'Название обязательно').max(255),
+  address: z.string().max(512).optional().nullable(),
+  city: z.string().max(128).optional().nullable(),
+  phone: phoneSchema,
+  working_hours: z.string().max(64).optional().nullable(),
+  status: z.enum(['active', 'inactive']).default('active'),
+})
+
+export const pharmacyUpdateSchema = pharmacyCreateSchema.partial()
+
+export const clientCreateSchema = z.object({
+  full_name: z.string().min(1, 'ФИО обязательно').max(255),
+  phone: phoneSchema,
+  email: z.string().max(255).optional().refine((v) => !v || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v), 'Некорректный email'),
+})
+
+export const clientUpdateSchema = clientCreateSchema.partial()
+
+export const encashmentCreateSchema = z.object({
+  pharmacy_id: z.number({ message: 'pharmacy_id обязателен' }),
+  amount: z.coerce.number().positive('Сумма должна быть положительной').transform((v) => v.toFixed(2)),
+  comment: z.string().max(500).optional().nullable(),
+})
+
+// Товары
+export const productCreateSchema = z.object({
+  name: z.string().min(1, 'Название обязательно').max(512),
+  barcode: z.string().min(1, 'Штрихкод обязателен').max(32),
+  unit: z.string().max(16).default('шт.'),
+  default_price: z.coerce.number().min(0, 'Цена не может быть отрицательной'),
+  requires_prescription: z.boolean().optional().default(false),
+})
+
+export const productUpdateSchema = z
+  .object({
+    name: z.string().min(1).max(512).optional(),
+    barcode: z.string().min(1).max(32).optional(),
+    unit: z.string().max(16).optional(),
+    default_price: z.coerce.number().min(0).optional(),
+    requires_prescription: z.boolean().optional(),
+  })
+  .refine(
+    (d) =>
+      d.name !== undefined ||
+      d.barcode !== undefined ||
+      d.unit !== undefined ||
+      d.default_price !== undefined ||
+      d.requires_prescription !== undefined,
+    { message: 'Укажите хотя бы одно поле для обновления товара' }
+  )
+
+// Поставки: аптека прихода обязательна — без неё при «получении» остатки не обновятся
+export const deliveryCreateSchema = z.object({
+  purchase_order_id: z.coerce.number().int().positive({ message: 'Укажите корректную заявку на закупку' }),
+  pharmacy_id: z.coerce
+    .number({ message: 'Укажите аптеку прихода (pharmacy_id)' })
+    .int()
+    .positive({ message: 'Выберите аптеку прихода (нельзя оставлять пустым или 0)' }),
+})
+
+// Заказы (продажи). Для рецептурных товаров — данные рецепта (обязательны при продаже фармацевтом).
+const orderItemSchema = z.object({
+  product_id: z.number({ message: 'product_id обязателен' }),
+  quantity: z.number().int().positive('Количество должно быть больше 0'),
+  price: z.union([z.number(), z.string()]).transform((v) => String(v)),
+  prescription_doctor: z.string().max(255).optional().nullable(),
+  prescription_date: z.string().optional().nullable(),
+  prescription_number: z.string().max(64).optional().nullable(),
+})
+export const orderCreateSchema = z.object({
+  pharmacy_id: z.number({ message: 'pharmacy_id обязателен' }),
+  client_id: z.number().optional().nullable(),
+  items: z.array(orderItemSchema).min(1, 'Добавьте хотя бы одну позицию'),
+})
+export const orderUpdateStatusSchema = z.object({
+  status: z.enum(['pending', 'completed', 'cancelled'], { message: 'Недопустимый статус' }),
+})
+
+// Заявки на закупку
+const purchaseOrderItemSchema = z.object({
+  product_id: z.number(),
+  quantity: z.number().int().positive(),
+  price: z.union([z.number(), z.string()]).transform((v) => String(v)),
+})
+export const purchaseOrderCreateSchema = z.object({
+  supplier_id: z.number({ message: 'supplier_id обязателен' }),
+  order_date: z.string().min(1, 'Укажите дату заявки'),
+  items: z.array(purchaseOrderItemSchema).min(1, 'Добавьте хотя бы одну позицию'),
+})
+export const purchaseOrderStatusSchema = z.object({
+  status: z.enum(['pending', 'confirmed', 'delivered', 'cancelled'], { message: 'Недопустимый статус' }),
+})
+
+// Планы по аптеке
+export const pharmacyPlanUpsertSchema = z.object({
+  year: z.coerce.number().int().min(2000).max(2100),
+  month: z.union([z.coerce.number().int().min(1).max(12), z.null()]).optional(),
+  plan_amount: z.coerce.number().min(0, 'План не может быть отрицательным').transform((v) => v.toFixed(2)),
+})
+
+export const pharmacyPlanPatchSchema = z
+  .object({
+    year: z.coerce.number().int().min(2000).max(2100).optional(),
+    month: z.union([z.coerce.number().int().min(1).max(12), z.null()]).optional(),
+    plan_amount: z.coerce.number().min(0, 'План не может быть отрицательным').transform((v) => v.toFixed(2)).optional(),
+  })
+  .refine((d) => d.year !== undefined || d.month !== undefined || d.plan_amount !== undefined, {
+    message: 'Укажите хотя бы одно поле для обновления плана',
+  })
+
+// Сотрудники
+export const employeeCreateSchema = z.object({
+  full_name: z.string().min(1, 'ФИО обязательно').max(255),
+  role_slug: z.string().min(1, 'Роль обязательна').max(32),
+  phone: phoneSchema,
+  is_active: z.boolean().optional().default(true),
+})
+export const employeeUpdateSchema = employeeCreateSchema.partial()
+export const employeeAssignSchema = z.object({
+  pharmacy_id: z.number({ message: 'pharmacy_id обязателен' }),
+})
+
+// Поставщики
+export const supplierCreateSchema = z.object({
+  name: z.string().min(1, 'Название обязательно').max(255),
+  inn: z.string().max(12).optional().nullable(),
+  phone: phoneSchema,
+  contact_name: z.string().max(255).optional().nullable(),
+})
+export const supplierUpdateSchema = supplierCreateSchema.partial()
+
+// Смены
+export const shiftCreateSchema = z.object({
+  pharmacy_id: z.number({ message: 'pharmacy_id обязателен' }),
+  started_at: z.string().optional(),
+})
+export const shiftAddEmployeeSchema = z.object({
+  employee_id: z.number({ message: 'employee_id обязателен' }),
+})
+
+// Инвентаризация
+export const inventoryCreateSchema = z.object({
+  pharmacy_id: z.number({ message: 'pharmacy_id обязателен' }),
+})
+export const inventoryUpdateItemSchema = z.object({
+  product_id: z.number({ message: 'product_id обязателен' }),
+  fact_qty: z.number().int().min(0, 'Фактическое количество не может быть отрицательным'),
+})
+
+// Складская раскладка (слоты)
+export const warehouseSlotCreateSchema = z.object({
+  code: z.string().min(1, 'Код слота обязателен').max(32),
+  zone: z.string().max(64).optional().nullable(),
+  pick_priority: z.coerce.number().int().min(0).max(999999).default(100),
+  note: z.string().max(500).optional().nullable(),
+})
+
+export const warehouseSlotPatchSchema = z
+  .object({
+    code: z.string().min(1).max(32).optional(),
+    zone: z.string().max(64).optional().nullable(),
+    pick_priority: z.coerce.number().int().min(0).max(999999).optional(),
+    product_id: z.union([z.number().int().positive(), z.null()]).optional(),
+    note: z.string().max(500).optional().nullable(),
+  })
+  .refine(
+    (d) =>
+      d.code !== undefined ||
+      d.zone !== undefined ||
+      d.pick_priority !== undefined ||
+      d.product_id !== undefined ||
+      d.note !== undefined,
+    { message: 'Укажите хотя бы одно поле для обновления' }
+  )
+
+export const warehouseAutoAssignSchema = z.object({
+  days: z.coerce.number().int().min(1).max(365).default(30),
+})
+
+
+================================================================================
+FILE: services/logic/src/utils/ApiError.ts
+================================================================================
+
+export class ApiError extends Error {
+  constructor(
+    public statusCode: number,
+    message: string,
+    public code?: string
+  ) {
+    super(message)
+    this.name = 'ApiError'
+    Object.setPrototypeOf(this, ApiError.prototype)
+  }
+
+  static unauthorized(message = 'Требуется авторизация') {
+    return new ApiError(401, message, 'UNAUTHORIZED')
+  }
+
+  static forbidden(message = 'Доступ запрещён') {
+    return new ApiError(403, message, 'FORBIDDEN')
+  }
+
+  static notFound(message = 'Ресурс не найден') {
+    return new ApiError(404, message, 'NOT_FOUND')
+  }
+
+  static badRequest(message: string, code?: string) {
+    return new ApiError(400, message, code ?? 'BAD_REQUEST')
+  }
+
+  static conflict(message: string) {
+    return new ApiError(409, message, 'CONFLICT')
+  }
+
+  static internal(message = 'Внутренняя ошибка сервера') {
+    return new ApiError(500, message, 'INTERNAL_ERROR')
+  }
+}
+
+
+================================================================================
+FILE: services/logic/src/utils/parseParams.ts
+================================================================================
+
+import { ApiError } from './ApiError.js'
+
+const POSITIVE_INT = /^[1-9]\d*$/
+
+/**
+ * Парсит параметр :id в число. Выбрасывает ApiError.badRequest при некорректном значении.
+ */
+export function parseId(param: unknown, paramName = 'id'): number {
+  if (param === undefined || param === null) {
+    throw ApiError.badRequest(`Отсутствует параметр ${paramName}`)
+  }
+  const s = String(param).trim()
+  if (!POSITIVE_INT.test(s)) {
+    throw ApiError.badRequest(`Некорректный ${paramName}: ожидается целое число больше 0`)
+  }
+  return parseInt(s, 10)
+}
+
+/**
+ * Парсит query limit/offset: допустимый диапазон, иначе подставляет значение по умолчанию.
+ */
+export function parseLimit(value: unknown, max = 100, defaultValue = 50): number {
+  if (value == null) return defaultValue
+  const n = Number(value)
+  if (!Number.isInteger(n) || n < 1) return defaultValue
+  return Math.min(n, max)
+}
+
+export function parseOffset(value: unknown, defaultValue = 0): number {
+  if (value == null) return defaultValue
+  const n = Number(value)
+  if (!Number.isInteger(n) || n < 0) return defaultValue
+  return n
+}
+
+
+================================================================================
+FILE: services/logic/src/types/api.types.ts
+================================================================================
+
+export interface UserPayload {
+  id: number
+  email: string
+  fullName: string
+  roleId: number
+  roleSlug: string
+}
+
+export interface Role {
+  id: number
+  slug: string
+  name: string
+  description: string | null
+}
+
+export interface User {
+  id: number
+  email: string
+  full_name: string
+  role_id: number
+  is_active: boolean
+  created_at: string
+  updated_at: string
+  role_slug?: string
+}
+
+export interface Pharmacy {
+  id: number
+  name: string
+  address: string | null
+  city: string | null
+  phone: string | null
+  status: string
+  working_hours: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** Товар */
+export interface Product {
+  id: number
+  name: string
+  barcode: string
+  unit: string
+  default_price: string
+  requires_prescription?: boolean
+  created_at: string
+  updated_at: string
+}
+
+/** Остаток по аптеке */
+export interface PharmacyBalance {
+  pharmacy_id: number
+  product_id: number
+  quantity: number
+  shelf: string | null
+  product_name?: string
+  product_barcode?: string
+}
+
+/** Слот склада / торгового зала (ячейка раскладки) */
+export interface WarehouseSlot {
+  id: number
+  pharmacy_id: number
+  code: string
+  zone: string | null
+  pick_priority: number
+  product_id: number | null
+  note: string | null
+  created_at: string
+  updated_at: string
+  product_name?: string | null
+  product_barcode?: string | null
+  stock_quantity?: number | null
+}
+
+/** Статистика продаж SKU за период (для автопривязки к слотам) */
+export interface ProductSalesStat {
+  product_id: number
+  product_name: string
+  units_sold: number
+}
+
+/** Заказ */
+export interface Order {
+  id: number
+  pharmacy_id: number
+  client_id: number | null
+  user_id: number | null
+  total: string
+  status: string
+  created_at: string
+  updated_at: string
+}
+
+/** Позиция заказа (данные рецепта — для рецептурных товаров) */
+export interface OrderItem {
+  id?: number
+  order_id?: number
+  product_id: number
+  quantity: number
+  price: string
+  prescription_doctor?: string | null
+  prescription_date?: string | null
+  prescription_number?: string | null
+  product_name?: string
+}
+
+/** Клиент (карта лояльности) */
+export interface Client {
+  id: number
+  full_name: string
+  phone: string | null
+  email: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** Сотрудник */
+export interface Employee {
+  id: number
+  full_name: string
+  role_slug: string
+  phone: string | null
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+/** Поставщик */
+export interface Supplier {
+  id: number
+  name: string
+  inn: string | null
+  phone: string | null
+  contact_name: string | null
+  created_at: string
+  updated_at: string
+}
+
+/** Заявка на закупку */
+export interface PurchaseOrder {
+  id: number
+  supplier_id: number
+  order_date: string
+  total: string
+  status: string
+  created_at: string
+  updated_at: string
+}
+
+/** Позиция заявки на закупку */
+export interface PurchaseOrderItem {
+  id?: number
+  purchase_order_id?: number
+  product_id: number
+  quantity: number
+  price: string
+}
+
+/** Смена */
+export interface Shift {
+  id: number
+  pharmacy_id: number
+  started_at: string
+  ended_at: string | null
+  created_at: string
+}
+
+/** Поставка (приход) */
+export interface Delivery {
+  id: number
+  purchase_order_id: number
+  pharmacy_id: number | null
+  received_at: string | null
+  status: string
+  created_at: string
+}
+
+/** Инкассация */
+export interface Encashment {
+  id: number
+  pharmacy_id: number
+  user_id: number
+  amount: string
+  comment: string | null
+  created_at: string
+}
+
+/** Снимок инвентаризации */
+export interface InventorySnapshot {
+  id: number
+  pharmacy_id: number
+  created_at: string
+  created_by: number | null
+  applied_at?: string | null
+}
+
+/** Позиция снимка инвентаризации */
+export interface InventorySnapshotItem {
+  id: number
+  snapshot_id: number
+  product_id: number
+  system_qty: number
+  fact_qty: number
+  product_name?: string
+  product_barcode?: string
+}
+
+/** План по аптеке (выручка на период) */
+export interface PharmacyPlan {
+  id: number
+  pharmacy_id: number
+  year: number
+  month: number | null
+  plan_amount: string
+  created_at: string
+  updated_at: string
+}
+
+/** Сводка по аптеке (дашборд РГА) */
+export interface PharmacyDashboard {
+  pharmacy_id: number
+  revenue: string
+  encashments_total: string
+  balance: string
+  orders_count: number
+  orders_pending_count?: number
+  deliveries_count: number
+  deliveries_expected_count?: number
+}
+
+
+================================================================================
+FILE: services/logic/src/types/express.d.ts
+================================================================================
+
+import type { UserPayload } from './api.types.js'
+
+declare global {
+  namespace Express {
+    interface Request {
+      user?: UserPayload
+    }
+  }
+}
+
+export {}
+
+
+================================================================================
+FILE: services/web/package.json
+================================================================================
+
+{
+  "name": "web",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "lint": "eslint .",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-router-dom": "^7.13.0",
+    "recharts": "^3.7.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.1",
+    "@types/node": "^24.10.1",
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^5.1.1",
+    "eslint": "^9.39.1",
+    "eslint-plugin-react-hooks": "^7.0.1",
+    "eslint-plugin-react-refresh": "^0.4.24",
+    "globals": "^16.5.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.48.0",
+    "vite": "^7.3.1",
+    "vitest": "^3.2.4"
+  }
+}
+
+
+================================================================================
+FILE: services/web/vite.config.ts
+================================================================================
+
+/// <reference types="vitest/config" />
+import { defineConfig } from 'vite'
+import react from '@vitejs/plugin-react'
+
+// https://vite.dev/config/
+export default defineConfig({
+  plugins: [react()],
+  test: {
+    environment: 'node',
+    include: ['src/**/*.test.ts'],
+  },
+  server: {
+    // 127.0.0.1: на Windows host "localhost" часто вешается на ::1 и даёт EACCES; 0.0.0.0 (host: true) — тоже EACCES
+    host: '127.0.0.1',
+    port: 5173,
+    strictPort: false,
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:3000',
+        changeOrigin: true,
+      },
+    },
+  },
+})
+
+
+================================================================================
+FILE: services/web/tsconfig.json
+================================================================================
+
+{
+  "files": [],
+  "references": [
+    { "path": "./tsconfig.app.json" },
+    { "path": "./tsconfig.node.json" }
+  ]
+}
+
+
+================================================================================
+FILE: services/web/tsconfig.app.json
+================================================================================
+
+{
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
+    "target": "ES2022",
+    "useDefineForClassFields": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "types": ["vite/client"],
+    "skipLibCheck": true,
+
+    /* Bundler mode */
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+    "jsx": "react-jsx",
+
+    /* Linting */
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "erasableSyntaxOnly": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true
+  },
+  "include": ["src"]
+}
+
+
+================================================================================
+FILE: services/web/tsconfig.node.json
+================================================================================
+
+{
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.node.tsbuildinfo",
+    "target": "ES2023",
+    "lib": ["ES2023"],
+    "module": "ESNext",
+    "types": ["node"],
+    "skipLibCheck": true,
+
+    /* Bundler mode */
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
+
+    /* Linting */
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "erasableSyntaxOnly": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true
+  },
+  "include": ["vite.config.ts"]
+}
+
+
+================================================================================
+FILE: services/web/index.html
+================================================================================
+
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CRM Аптека</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
+
+
+================================================================================
+FILE: services/web/src/main.tsx
+================================================================================
+
+import { StrictMode } from 'react'
+import { createRoot } from 'react-dom/client'
+import './index.css'
+import './styles/ui.css'
+import './styles/forms.css'
+import './styles/animations.css'
+import './styles/responsive.css'
+import App from './App.tsx'
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+)
+
+
+================================================================================
+FILE: services/web/src/App.tsx
+================================================================================
+
+import { BrowserRouter, Routes, Route, Navigate, useNavigate } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { ConfirmProvider } from './contexts/ConfirmContext'
+import { api, clearToken } from './lib/api'
+import LoginPage from './pages/LoginPage'
+import Layout from './components/Layout'
+import HomePage from './pages/HomePage'
+import PharmaciesPage from './pages/PharmaciesPage'
+import ProductsPage from './pages/ProductsPage'
+import OrdersPage from './pages/OrdersPage'
+import ClientsPage from './pages/ClientsPage'
+import SuppliersPage from './pages/SuppliersPage'
+import EmployeesPage from './pages/EmployeesPage'
+import PurchaseOrdersPage from './pages/PurchaseOrdersPage'
+import DeliveriesPage from './pages/DeliveriesPage'
+import ShiftsPage from './pages/ShiftsPage'
+import EncashmentsPage from './pages/EncashmentsPage'
+import InventoryPage from './pages/InventoryPage'
+import WarehouseLayoutPage from './pages/WarehouseLayoutPage'
+import AnalyticsPage from './pages/AnalyticsPage'
+import PharmacyIndicatorsPage from './pages/PharmacyIndicatorsPage'
+import PharmacyDashboardPage from './pages/PharmacyDashboardPage'
+import CashRegisterPage from './pages/CashRegisterPage'
+import BackupPage from './pages/BackupPage'
+import UsersAdminPage from './pages/UsersAdminPage'
+
+const PATHS_BY_ROLE: Record<string, string[]> = {
+  admin: ['*'],
+  manager: ['/', '/analytics', '/pharmacies', '/pharmacy-indicators', '/products', '/orders',
+    '/clients', '/suppliers', '/employees', '/purchase-orders', '/deliveries', '/shifts',
+    '/encashments', '/cash-register', '/users-admin', '/warehouse-layout'],
+  analyst: ['/', '/analytics'],
+  pharmacist: ['/', '/cash-register', '/orders', '/clients', '/shifts', '/products'],
+  provisor: ['/', '/analytics', '/pharmacies', '/products', '/orders', '/clients', '/employees',
+    '/shifts', '/encashments', '/inventory', '/warehouse-layout'],
+  senior_provisor: ['/', '/analytics', '/pharmacies', '/products', '/orders', '/clients', '/employees',
+    '/shifts', '/encashments', '/inventory', '/warehouse-layout'],
+  rga: ['/', '/analytics', '/pharmacies', '/pharmacy-indicators', '/products', '/orders', '/clients',
+    '/employees', '/suppliers', '/purchase-orders', '/deliveries', '/shifts', '/encashments', '/inventory',
+    '/warehouse-layout'],
+  cashier: ['/', '/cash-register', '/orders', '/clients', '/shifts'],
+}
+
+function isAllowed(roleSlug: string, path: string): boolean {
+  const paths = PATHS_BY_ROLE[roleSlug]
+  if (!paths) return true
+  if (paths.includes('*')) return true
+  return paths.some((p) => path === p || path.startsWith(p + '/'))
+}
+
+function ProtectedRoute({ children }: { children: React.ReactNode }) {
+  const token = localStorage.getItem('token')
+  if (!token) return <Navigate to="/login" replace />
+  return <>{children}</>
+}
+
+function RoleGate({ path, children }: { path: string; children: React.ReactNode }) {
+  const navigate = useNavigate()
+  const [checked, setChecked] = useState(false)
+  const [allowed, setAllowed] = useState(true)
+
+  useEffect(() => {
+    api<{ user: { roleSlug: string } }>('/auth/me')
+      .then((res) => {
+        if (!isAllowed(res.user.roleSlug, path)) {
+          setAllowed(false)
+          navigate('/', { replace: true })
+        }
+      })
+      .catch(() => {
+        clearToken()
+        navigate('/login', { replace: true })
+      })
+      .finally(() => setChecked(true))
+  }, [path, navigate])
+
+  if (!checked) return null
+  if (!allowed) return null
+  return <>{children}</>
+}
+
+function App() {
+  return (
+    <ConfirmProvider>
+    <BrowserRouter>
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>
+          <Route index element={<HomePage />} />
+          <Route path="pharmacies" element={<PharmaciesPage />} />
+          <Route path="products" element={<ProductsPage />} />
+          <Route path="orders" element={<OrdersPage />} />
+          <Route path="clients" element={<ClientsPage />} />
+          <Route path="suppliers" element={<RoleGate path="/suppliers"><SuppliersPage /></RoleGate>} />
+          <Route path="employees" element={<EmployeesPage />} />
+          <Route path="purchase-orders" element={<RoleGate path="/purchase-orders"><PurchaseOrdersPage /></RoleGate>} />
+          <Route path="deliveries" element={<RoleGate path="/deliveries"><DeliveriesPage /></RoleGate>} />
+          <Route path="shifts" element={<ShiftsPage />} />
+          <Route path="encashments" element={<RoleGate path="/encashments"><EncashmentsPage /></RoleGate>} />
+          <Route path="inventory" element={<RoleGate path="/inventory"><InventoryPage /></RoleGate>} />
+          <Route path="warehouse-layout" element={<RoleGate path="/warehouse-layout"><WarehouseLayoutPage /></RoleGate>} />
+          <Route path="analytics" element={<RoleGate path="/analytics"><AnalyticsPage /></RoleGate>} />
+          <Route path="pharmacy-indicators" element={<RoleGate path="/pharmacy-indicators"><PharmacyIndicatorsPage /></RoleGate>} />
+          <Route path="pharmacies/:id/dashboard" element={<PharmacyDashboardPage />} />
+          <Route path="cash-register" element={<RoleGate path="/cash-register"><CashRegisterPage /></RoleGate>} />
+          <Route path="backup" element={<RoleGate path="/backup"><BackupPage /></RoleGate>} />
+          <Route path="users-admin" element={<RoleGate path="/users-admin"><UsersAdminPage /></RoleGate>} />
+        </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Routes>
+    </BrowserRouter>
+    </ConfirmProvider>
+  )
+}
+
+export default App
+
+
+================================================================================
+FILE: services/web/src/lib/api.ts
+================================================================================
+
+const API_URL = import.meta.env.VITE_API_URL ?? ''
+
+function getToken(): string | null {
+  return localStorage.getItem('token')
+}
+
+export async function api<T>(
+  path: string,
+  options?: RequestInit
+): Promise<T> {
+  const token = getToken()
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(options?.headers as Record<string, string>),
+  }
+  if (token) headers['Authorization'] = `Bearer ${token}`
+
+  const url = API_URL ? `${API_URL}/api/v1${path}` : `/api/v1${path}`
+  let res: Response
+  try {
+    res = await fetch(url, { ...options, headers })
+  } catch (err) {
+    const msg =
+      err instanceof TypeError && (err.message === 'Failed to fetch' || err.message.includes('fetch'))
+        ? 'Не удалось подключиться к серверу. Запустите API (порт 3000) и Logic (порт 3001), затем обновите страницу.'
+        : err instanceof Error
+          ? err.message
+          : 'Ошибка сети'
+    throw new Error(msg)
+  }
+  const text = await res.text()
+  let data: Record<string, unknown> = {}
+  if (text) {
+    try {
+      data = JSON.parse(text) as Record<string, unknown>
+    } catch {
+      data = { error: text || res.statusText }
+    }
+  }
+  if (!res.ok) {
+    const msg =
+      typeof data.error === 'string' && data.error.trim()
+        ? data.error
+        : typeof data.message === 'string' && data.message.trim()
+          ? data.message
+          : res.statusText
+    throw new Error(msg)
+  }
+  return data as T
+}
+
+export function setToken(token: string) {
+  localStorage.setItem('token', token)
+}
+
+export function clearToken() {
+  localStorage.removeItem('token')
+}
+
+export interface LoginResponse {
+  token: string
+  user: { id: number; email: string; fullName: string; roleId: number; roleSlug: string }
+}
+
+
+================================================================================
+FILE: services/web/src/lib/validation.ts
+================================================================================
+
+/**
+ * Валидация на стороне веба — проверки перед отправкой в API.
+ * Функции возвращают сообщение об ошибке или null, если всё ок.
+ */
+
+export function required(value: unknown, label = 'Поле'): string | null {
+  if (value == null) return `${label} обязательно`
+  if (typeof value === 'string' && !value.trim()) return `${label} не может быть пустым`
+  return null
+}
+
+export function email(value: string): string | null {
+  if (!value?.trim()) return 'Email обязателен'
+  const re = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+  if (!re.test(value.trim())) return 'Некорректный email'
+  return null
+}
+
+export function minLength(value: string, n: number, label = 'Поле'): string | null {
+  if (value.length < n) return `${label} не менее ${n} символов`
+  return null
+}
+
+export function numberMin(value: number | string, min: number, label = 'Значение'): string | null {
+  const n = typeof value === 'string' ? parseFloat(value) : value
+  if (Number.isNaN(n)) return `${label}: введите число`
+  if (n < min) return `${label} не может быть меньше ${min}`
+  return null
+}
+
+export function numberPositive(value: number | string, label = 'Значение'): string | null {
+  return numberMin(value, 0.0001, label)
+}
+
+export function intPositive(value: number | string, label = 'Количество'): string | null {
+  const n = typeof value === 'string' ? parseInt(value, 10) : value
+  if (Number.isNaN(n) || !Number.isInteger(n)) return `${label}: введите целое число`
+  if (n < 1) return `${label} должно быть больше 0`
+  return null
+}
+
+/** Номер телефона: 10–11 цифр, допускаются +7, 8, пробелы, дефисы, скобки; до 32 символов */
+export function phone(value: string | null | undefined, label = 'Телефон'): string | null {
+  if (value == null || !String(value).trim()) return null
+  const s = String(value).trim()
+  if (s.length > 32) return `${label}: не более 32 символов`
+  if (!/^[+\d\s\-()]+$/.test(s)) return `${label}: допускаются только цифры, +, пробелы, дефисы, скобки`
+  const digits = s.replace(/\D/g, '')
+  if (digits.length < 10 || digits.length > 11) return `${label}: укажите 10–11 цифр (российский формат)`
+  return null
+}
+
+// ——— Формы ———
+
+export interface PharmacyForm {
+  name: string
+  address?: string
+  city?: string
+  phone?: string
+  working_hours?: string
+  status: string
+}
+
+export function validatePharmacyForm(form: PharmacyForm): string | null {
+  const err = required(form.name, 'Название аптеки')
+  if (err) return err
+  if (form.phone?.trim()) {
+    const pe = phone(form.phone, 'Телефон аптеки')
+    if (pe) return pe
+  }
+  if (form.status && !['active', 'inactive'].includes(form.status)) return 'Недопустимый статус'
+  return null
+}
+
+export interface ProductForm {
+  name: string
+  barcode: string
+  unit?: string
+  default_price: string | number
+}
+
+export function validateProductForm(form: ProductForm): string | null {
+  const err = required(form.name, 'Название товара') ?? required(form.barcode, 'Штрихкод')
+  if (err) return err
+  const priceErr = numberMin(form.default_price ?? 0, 0, 'Цена')
+  if (priceErr) return priceErr
+  return null
+}
+
+export interface ClientForm {
+  full_name: string
+  phone?: string
+  email?: string
+}
+
+export function validateClientForm(form: ClientForm): string | null {
+  const err = required(form.full_name, 'ФИО')
+  if (err) return err
+  if (form.phone?.trim()) {
+    const pe = phone(form.phone, 'Телефон')
+    if (pe) return pe
+  }
+  if (form.email?.trim()) {
+    const e = email(form.email)
+    if (e) return e
+  }
+  return null
+}
+
+export interface SupplierForm {
+  name: string
+  inn?: string
+  phone?: string
+  contact_name?: string
+}
+
+export function validateSupplierForm(form: SupplierForm): string | null {
+  const err = required(form.name, 'Название поставщика')
+  if (err) return err
+  if (form.phone?.trim()) {
+    const pe = phone(form.phone, 'Телефон')
+    if (pe) return pe
+  }
+  return null
+}
+
+export interface EmployeeForm {
+  full_name: string
+  role_slug: string
+  phone?: string
+  is_active?: boolean
+}
+
+export function validateEmployeeForm(form: EmployeeForm): string | null {
+  const err = required(form.full_name, 'ФИО') ?? required(form.role_slug, 'Роль')
+  if (err) return err
+  if (form.phone?.trim()) {
+    const pe = phone(form.phone, 'Телефон')
+    if (pe) return pe
+  }
+  return null
+}
+
+export interface OrderItemForm {
+  product_id: number
+  product_name?: string
+  quantity: number
+  price: string
+}
+
+export interface OrderForm {
+  pharmacy_id: number
+  client_id?: number | ''
+  items: OrderItemForm[]
+}
+
+export function validateOrderForm(form: OrderForm): string | null {
+  if (!form.pharmacy_id) return 'Выберите аптеку'
+  if (!form.items?.length) return 'Добавьте хотя бы один товар'
+  for (let i = 0; i < form.items.length; i++) {
+    const it = form.items[i]
+    const qErr = intPositive(it.quantity, `Количество в позиции ${i + 1}`)
+    if (qErr) return qErr
+    const pErr = numberMin(it.price ?? 0, 0, `Цена в позиции ${i + 1}`)
+    if (pErr) return pErr
+  }
+  return null
+}
+
+export interface PurchaseOrderItemForm {
+  product_id: number
+  quantity: number
+  price: string | number
+}
+
+export interface PurchaseOrderForm {
+  supplier_id: number
+  order_date: string
+  items: PurchaseOrderItemForm[]
+}
+
+export function validatePurchaseOrderForm(form: PurchaseOrderForm): string | null {
+  if (!form.supplier_id) return 'Выберите поставщика'
+  if (!form.order_date?.trim()) return 'Укажите дату заявки'
+  if (!form.items?.length) return 'Добавьте хотя бы одну позицию'
+  for (let i = 0; i < form.items.length; i++) {
+    const it = form.items[i]
+    const qErr = intPositive(it.quantity, `Количество в позиции ${i + 1}`)
+    if (qErr) return qErr
+    const pErr = numberMin(it.price ?? 0, 0, `Цена в позиции ${i + 1}`)
+    if (pErr) return pErr
+  }
+  return null
+}
+
+export interface DeliveryForm {
+  purchase_order_id: number
+  pharmacy_id: number
+}
+
+export function validateDeliveryForm(form: DeliveryForm): string | null {
+  if (!form.purchase_order_id) return 'Выберите заявку на закупку'
+  if (!form.pharmacy_id) {
+    return 'Выберите аптеку прихода. Если списка нет — сначала добавьте аптеки в разделе «Аптеки».'
+  }
+  return null
+}
+
+export interface EncashmentForm {
+  pharmacy_id: number
+  amount: string | number
+  comment?: string
+}
+
+export function validateEncashmentForm(form: EncashmentForm): string | null {
+  if (!form.pharmacy_id) return 'Выберите аптеку'
+  const a = typeof form.amount === 'string' ? parseFloat(form.amount) : form.amount
+  if (Number.isNaN(a) || a <= 0) return 'Укажите корректную сумму (больше 0)'
+  return null
+}
+
+export interface PharmacyPlanForm {
+  year: number | string
+  month: number | string | null
+  plan_amount: number | string
+}
+
+export function validatePharmacyPlanForm(form: PharmacyPlanForm): string | null {
+  const y = typeof form.year === 'string' ? parseInt(form.year, 10) : form.year
+  if (!Number.isInteger(y) || y < 2000 || y > 2100) return 'Год: укажите число 2000–2100'
+
+  const m = form.month == null || form.month === '' ? null : (typeof form.month === 'string' ? parseInt(form.month, 10) : form.month)
+  if (m != null && (!Number.isInteger(m) || m < 1 || m > 12)) return 'Месяц: укажите 1–12'
+
+  const a = typeof form.plan_amount === 'string' ? parseFloat(form.plan_amount) : form.plan_amount
+  if (Number.isNaN(a)) return 'План: введите число'
+  if (a < 0) return 'План не может быть отрицательным'
+  return null
+}
+
+export interface ShiftForm {
+  pharmacy_id: number
+}
+
+export function validateShiftForm(form: ShiftForm): string | null {
+  if (!form.pharmacy_id) return 'Выберите аптеку'
+  return null
+}
+
+export interface LoginForm {
+  email: string
+  password: string
+}
+
+export function validateLoginForm(form: LoginForm): string | null {
+  const e = email(form.email)
+  if (e) return e
+  if (!form.password?.trim()) return 'Введите пароль'
+  return null
+}
+
+export interface RegisterForm {
+  full_name: string
+  email: string
+  password: string
+}
+
+export function validateRegisterForm(form: RegisterForm): string | null {
+  const r = required(form.full_name, 'ФИО')
+  if (r) return r
+  const e = email(form.email)
+  if (e) return e
+  const p = minLength(form.password ?? '', 6, 'Пароль')
+  if (p) return p
+  return null
+}
+
+export interface InventoryItemForm {
+  product_id: number
+  fact_qty: number
+}
+
+export function validateInventoryItemForm(form: InventoryItemForm): string | null {
+  const err = numberMin(form.fact_qty, 0, 'Фактическое количество')
+  if (err) return err
+  return null
+}
+
+export function validateInventorySnapshotForm(form: { pharmacy_id: number }): string | null {
+  if (!form.pharmacy_id) return 'Выберите аптеку'
+  return null
+}
+
+
+================================================================================
+FILE: services/web/src/config/roles.ts
+================================================================================
+
+/**
+ * Конфигурация ролей: подписи и пункты меню (окна) для каждой роли.
+ * Используется в Layout (меню, подпись в сайдбаре) и HomePage.
+ */
+
+export const ROLE_LABELS: Record<string, string> = {
+  admin: 'Администратор',
+  manager: 'Менеджер',
+  pharmacist: 'Фармацевт',
+  provisor: 'Провизор',
+  senior_provisor: 'Старший провизор',
+  analyst: 'Аналитик',
+  rga: 'РГА (руководитель группы аптек)',
+  cashier: 'Кассир',
+}
+
+export interface NavItem {
+  to: string
+  label: string
+  icon: string
+}
+
+export const ALL_NAV_ITEMS: NavItem[] = [
+  { to: '/', label: 'Главная', icon: '◉' },
+  { to: '/analytics', label: 'Аналитика', icon: '▣' },
+  { to: '/pharmacies', label: 'Аптеки', icon: '◇' },
+  { to: '/pharmacy-indicators', label: 'Показатели аптек', icon: '▥' },
+  { to: '/products', label: 'Товары', icon: '▤' },
+  { to: '/orders', label: 'Заказы', icon: '◎' },
+  { to: '/clients', label: 'Клиенты', icon: '○' },
+  { to: '/employees', label: 'Сотрудники', icon: '▥' },
+  { to: '/suppliers', label: 'Поставщики', icon: '▦' },
+  { to: '/purchase-orders', label: 'Заявки на закупку', icon: '▧' },
+  { to: '/deliveries', label: 'Поставки', icon: '▨' },
+  { to: '/shifts', label: 'Смены', icon: '▩' },
+  { to: '/encashments', label: 'Инкассация', icon: '¢' },
+  { to: '/inventory', label: 'Инвентаризация', icon: '▢' },
+  { to: '/warehouse-layout', label: 'Раскладка склада', icon: '⌗' },
+  { to: '/cash-register', label: 'Касса', icon: '¤' },
+  { to: '/backup', label: 'Резервное копирование', icon: '⧉' },
+  { to: '/users-admin', label: 'Учётные записи', icon: '👤' },
+]
+
+/** Пути, доступные роли (включённые в меню). Если роль не в списке — показываем все пункты (admin). */
+const PATHS_BY_ROLE: Record<string, string[]> = {
+  admin: [...ALL_NAV_ITEMS.map((i) => i.to), '/pharmacy-indicators', '/backup', '/users-admin'].filter((v, i, a) => a.indexOf(v) === i),
+  manager: ALL_NAV_ITEMS.filter((i) => i.to !== '/inventory').map((i) => i.to),
+  analyst: ['/', '/analytics'],
+  pharmacist: ['/', '/cash-register', '/orders', '/clients', '/shifts', '/products'],
+  provisor: ['/', '/analytics', '/pharmacies', '/products', '/orders', '/clients', '/employees', '/shifts', '/encashments', '/inventory', '/warehouse-layout'],
+  senior_provisor: ['/', '/analytics', '/pharmacies', '/products', '/orders', '/clients', '/employees', '/shifts', '/encashments', '/inventory', '/warehouse-layout'],
+  rga: ['/', '/analytics', '/pharmacies', '/pharmacy-indicators', '/products', '/orders', '/clients', '/employees', '/suppliers', '/purchase-orders', '/deliveries', '/shifts', '/encashments', '/inventory', '/warehouse-layout'],
+  cashier: ['/', '/cash-register', '/orders', '/clients', '/shifts'],
+}
+
+export function getNavItemsForRole(roleSlug: string): NavItem[] {
+  const paths = PATHS_BY_ROLE[roleSlug]
+  if (!paths) return ALL_NAV_ITEMS
+  return ALL_NAV_ITEMS.filter((item) => paths.includes(item.to))
+}
+
+export function getRoleLabel(roleSlug: string): string {
+  return ROLE_LABELS[roleSlug] ?? roleSlug
+}
+
+
+================================================================================
+FILE: services/web/src/contexts/ConfirmContext.tsx
+================================================================================
+
+import { createContext, useCallback, useContext, useRef, useState } from 'react'
+import ConfirmDialog from '../components/ConfirmDialog'
+
+interface ConfirmOptions {
+  title: string
+  message: string
+  confirmLabel?: string
+  cancelLabel?: string
+  danger?: boolean
+}
+
+interface ConfirmContextValue {
+  confirm: (options: ConfirmOptions) => Promise<boolean>
+  alert: (message: string, title?: string) => Promise<void>
+}
+
+const ConfirmContext = createContext<ConfirmContextValue | null>(null)
+
+export function useConfirm() {
+  const ctx = useContext(ConfirmContext)
+  if (!ctx) throw new Error('useConfirm must be used within ConfirmProvider')
+  return ctx
+}
+
+export function ConfirmProvider({ children }: { children: React.ReactNode }) {
+  const [dialog, setDialog] = useState<ConfirmOptions | null>(null)
+  const resolveRef = useRef<((value: boolean) => void) | null>(null)
+  const isAlertRef = useRef(false)
+
+  const confirm = useCallback((options: ConfirmOptions) => {
+    return new Promise<boolean>((resolve) => {
+      resolveRef.current = resolve
+      isAlertRef.current = false
+      setDialog(options)
+    })
+  }, [])
+
+  const alert = useCallback((message: string, title = 'Уведомление') => {
+    return new Promise<void>((resolve) => {
+      resolveRef.current = () => resolve()
+      isAlertRef.current = true
+      setDialog({
+        title,
+        message,
+        confirmLabel: 'OK',
+        cancelLabel: undefined,
+      })
+    })
+  }, [])
+
+  const handleConfirm = useCallback(() => {
+    resolveRef.current?.(true)
+    resolveRef.current = null
+    setDialog(null)
+  }, [])
+
+  const handleCancel = useCallback(() => {
+    resolveRef.current?.(false)
+    resolveRef.current = null
+    setDialog(null)
+  }, [])
+
+  return (
+    <ConfirmContext.Provider value={{ confirm, alert }}>
+      {children}
+      {dialog && (
+        <ConfirmDialog
+          title={dialog.title}
+          message={dialog.message}
+          confirmLabel={dialog.confirmLabel}
+          cancelLabel={isAlertRef.current ? undefined : dialog.cancelLabel}
+          danger={dialog.danger}
+          onConfirm={handleConfirm}
+          onCancel={isAlertRef.current ? handleConfirm : handleCancel}
+        />
+      )}
+    </ConfirmContext.Provider>
+  )
+}
+
+
+================================================================================
+FILE: services/web/src/components/Layout.tsx
+================================================================================
+
+import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { api, clearToken } from '../lib/api'
+import { getNavItemsForRole, getRoleLabel, ALL_NAV_ITEMS } from '../config/roles'
+import './Layout.css'
+
+export interface User {
+  id: number
+  email: string
+  fullName: string
+  roleId: number
+  roleSlug: string
+}
+
+interface PharmacyNav {
+  id: number
+  name: string
+}
+
+export default function Layout() {
+  const navigate = useNavigate()
+  const location = useLocation()
+  const [user, setUser] = useState<User | null>(null)
+  const [loading, setLoading] = useState(true)
+  const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [rgaPharmacies, setRgaPharmacies] = useState<PharmacyNav[]>([])
+
+  useEffect(() => {
+    api<{ user: User }>('/auth/me')
+      .then((res) => setUser(res.user))
+      .catch(() => {
+        clearToken()
+        navigate('/login')
+      })
+      .finally(() => setLoading(false))
+  }, [navigate])
+
+  useEffect(() => {
+    if (user?.roleSlug !== 'rga') return
+    api<{ data: PharmacyNav[] }>('/users/me/pharmacies')
+      .then((res) => setRgaPharmacies(Array.isArray(res?.data) ? res.data : []))
+      .catch(() => setRgaPharmacies([]))
+  }, [user?.roleSlug])
+
+  useEffect(() => {
+    if (user?.roleSlug === 'analyst' && location.pathname === '/') {
+      navigate('/analytics', { replace: true })
+    }
+  }, [user?.roleSlug, location.pathname, navigate])
+
+  const handleLogout = () => {
+    clearToken()
+    navigate('/login')
+  }
+
+  const closeSidebar = () => setSidebarOpen(false)
+
+  if (loading) return <div className="layout-loading">Загрузка...</div>
+
+  return (
+    <div className="layout">
+      <button
+        type="button"
+        className="layout-menu-toggle"
+        onClick={() => setSidebarOpen((v) => !v)}
+        aria-label={sidebarOpen ? 'Закрыть меню' : 'Открыть меню'}
+        aria-expanded={sidebarOpen}
+      >
+        <span className="menu-toggle-bar" />
+        <span className="menu-toggle-bar" />
+        <span className="menu-toggle-bar" />
+      </button>
+      <div
+        className={`layout-sidebar-backdrop ${sidebarOpen ? 'open' : ''}`}
+        onClick={closeSidebar}
+        aria-hidden="true"
+      />
+      <aside className={`layout-sidebar ${sidebarOpen ? 'open' : ''}`}>
+        <h1 className="sidebar-title">CRM <span>Аптека</span></h1>
+        <nav className="sidebar-nav">
+          {user?.roleSlug === 'rga' && rgaPharmacies.length > 0
+            ? [
+                { to: '/', label: 'Главная', icon: '◉', key: 'home' },
+                ...rgaPharmacies.map((p) => ({ to: `/pharmacies/${p.id}/dashboard`, label: p.name, icon: '◇' as const, key: `pharmacy-${p.id}` })),
+              ].map((item) => (
+                <NavLink
+                  key={item.key}
+                  to={item.to}
+                  end={item.to === '/'}
+                  className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
+                  onClick={closeSidebar}
+                >
+                  <span className="nav-icon" aria-hidden>{item.icon}</span>
+                  {item.label}
+                </NavLink>
+              ))
+            : (user ? getNavItemsForRole(user.roleSlug) : ALL_NAV_ITEMS).map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.to === '/'}
+                  className={({ isActive }) => (isActive ? 'nav-link active' : 'nav-link')}
+                  onClick={closeSidebar}
+                >
+                  <span className="nav-icon" aria-hidden>{item.icon}</span>
+                  {item.label}
+                </NavLink>
+              ))}
+        </nav>
+        <div className="sidebar-footer">
+          <span className="user-name">{user?.fullName}</span>
+          <span className="user-role">{user ? getRoleLabel(user.roleSlug) : ''}</span>
+          <button onClick={handleLogout} className="btn-logout">Выйти</button>
+        </div>
+      </aside>
+      <main className="layout-main">
+        <Outlet context={{ user }} />
+      </main>
+    </div>
+  )
+}
+
+
+================================================================================
+FILE: services/web/src/components/Modal.tsx
+================================================================================
+
+import './Modal.css'
+
+interface ModalProps {
+  title: string
+  onClose: () => void
+  children: React.ReactNode
+}
+
+export default function Modal({ title, onClose, children }: ModalProps) {
+  return (
+    <div className="modal-overlay" onClick={onClose}>
+      <div className="modal" onClick={(e) => e.stopPropagation()}>
+        <div className="modal-header">
+          <h2>{title}</h2>
+          <button className="modal-close" onClick={onClose} aria-label="Закрыть">&times;</button>
+        </div>
+        <div className="modal-body">{children}</div>
+      </div>
+    </div>
+  )
+}
+
+
+================================================================================
+FILE: services/web/src/components/ConfirmDialog.tsx
+================================================================================
+
+import './ConfirmDialog.css'
+
+interface ConfirmDialogProps {
+  title: string
+  message: string
+  confirmLabel?: string
+  cancelLabel?: string
+  danger?: boolean
+  onConfirm: () => void
+  onCancel: () => void
+}
+
+export default function ConfirmDialog({
+  title,
+  message,
+  confirmLabel = 'Подтвердить',
+  cancelLabel = 'Отмена',
+  danger = false,
+  onConfirm,
+  onCancel,
+}: ConfirmDialogProps) {
+  return (
+    <div className="confirm-overlay" onClick={onCancel}>
+      <div className="confirm-dialog animate-in" onClick={(e) => e.stopPropagation()}>
+        <div className="confirm-header">
+          <h3>{title}</h3>
+        </div>
+        <p className="confirm-message">{message}</p>
+        <div className="confirm-actions">
+          {cancelLabel && (
+            <button type="button" className="btn btn-secondary" onClick={onCancel}>
+              {cancelLabel}
+            </button>
+          )}
+          <button
+            type="button"
+            className={danger ? 'btn btn-danger' : 'btn btn-primary'}
+            onClick={onConfirm}
+          >
+            {confirmLabel}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+
+================================================================================
+FILE: services/web/src/pages/LoginPage.tsx
+================================================================================
+
+import { useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { api, setToken, type LoginResponse } from '../lib/api'
+import { validateLoginForm } from '../lib/validation'
+import './LoginPage.css'
+
+export default function LoginPage() {
+  const navigate = useNavigate()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(false)
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setError('')
+    const validationError = validateLoginForm({ email, password })
+    if (validationError) {
+      setError(validationError)
+      return
+    }
+    setLoading(true)
+    try {
+      const res = await api<LoginResponse>('/auth/login', {
+        method: 'POST',
+        body: JSON.stringify({ email, password }),
+      })
+      if (!res?.token) {
+        setError('Некорректный ответ сервера. Убедитесь, что API запущен (порт 3000).')
+        return
+      }
+      setToken(res.token)
+      navigate('/', { replace: true })
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Ошибка входа')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  return (
+    <div className="login-page">
+      <div className="login-card">
+        <h1>CRM <span>Аптека</span></h1>
+        <p className="subtitle">Вход в систему</p>
+        <form onSubmit={handleSubmit}>
+          <div className="field">
+            <label htmlFor="email">Email</label>
+            <input
+              id="email"
+              type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="admin@pharmacy.local"
+              required
+              autoComplete="email"
+            />
+          </div>
+          <div className="field">
+            <label htmlFor="password">Пароль</label>
+            <input
+              id="password"
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+              autoComplete="current-password"
+            />
+          </div>
+          {error && <p className="error">{error}</p>}
+          <button type="submit" disabled={loading}>
+            {loading ? 'Вход...' : 'Войти'}
+          </button>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+
+================================================================================
+FILE: services/web/src/pages/HomePage.tsx
+================================================================================
+
+import { useOutletContext } from 'react-router-dom'
+import { Link } from 'react-router-dom'
+import { getRoleLabel } from '../config/roles'
+import './HomePage.css'
+
+interface LayoutContext {
+  user?: { fullName: string; roleSlug: string }
+}
+
+export default function HomePage() {
+  const { user } = useOutletContext<LayoutContext>()
+  const roleTitle = user?.roleSlug ? getRoleLabel(user.roleSlug) : ''
+
+  return (
+    <div className="home animate-fade-in">
+      <h1>Добро пожаловать{user?.fullName ? `, ${user.fullName}` : ''}</h1>
+      {roleTitle && <p className="home-role">{roleTitle}</p>}
+      <p className="home-desc">Система управления аптекой. Выберите раздел в меню.</p>
+      {(user?.roleSlug === 'analyst' || user?.roleSlug === 'rga') && (
+        <div className="home-quick">
+          <Link to="/analytics" className="home-quick-link">Перейти к отчётам и аналитике →</Link>
+        </div>
+      )}
+    </div>
+  )
+}
+
+
+================================================================================
+FILE: services/web/src/index.css
+================================================================================
+
+/* PharmOS — дизайн-система CRM Аптека */
+
+:root {
+  /* Шрифт */
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  line-height: 1.5;
+  font-weight: 400;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+
+  /* Цвета — тёмный сайдбар + изумрудный акцент */
+  --bg-app: #f1f5f9;
+  --bg-card: #ffffff;
+  --bg-sidebar: #0f1419;
+  --bg-sidebar-hover: rgba(255, 255, 255, 0.06);
+  --bg-sidebar-active: rgba(16, 185, 129, 0.18);
+  --accent: #10b981;
+  --accent-hover: #0d9668;
+  --accent-soft: rgba(16, 185, 129, 0.12);
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+  --text-inverse: #f8fafc;
+  --border: #e2e8f0;
+  --border-focus: var(--accent);
+  --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.04);
+  --shadow-md: 0 4px 12px rgba(15, 23, 42, 0.06);
+  --shadow-lg: 0 12px 32px rgba(15, 23, 42, 0.08);
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --danger: #dc2626;
+  --danger-soft: rgba(220, 38, 38, 0.1);
+  --transition: 0.2s ease;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  min-height: 100%;
+}
+
+body {
+  margin: 0;
+  min-width: 320px;
+  min-height: 100vh;
+  color: var(--text-primary);
+  background-color: var(--bg-app);
+}
+
+#root {
+  min-height: 100vh;
+}
+
+a {
+  font-weight: 500;
+  color: var(--accent);
+  text-decoration: none;
+  transition: color var(--transition);
+}
+a:hover {
+  color: var(--accent-hover);
+}
+
+button {
+  font-family: inherit;
+  cursor: pointer;
+}
+button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+
+================================================================================
+FILE: services/web/src/styles/ui.css
+================================================================================
+
+/* Кнопки и элементы UI — PharmOS */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.625rem 1.25rem;
+  border-radius: var(--radius-sm);
+  border: 1px solid transparent;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition), border-color var(--transition), box-shadow var(--transition), transform var(--transition);
+}
+
+.btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.btn:active:not(:disabled) {
+  transform: translateY(0);
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.btn-primary {
+  background: var(--accent);
+  color: white;
+  border-color: var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+}
+
+.btn-secondary {
+  background: var(--bg-card);
+  color: var(--text-secondary);
+  border-color: var(--border);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--bg-app);
+  border-color: var(--text-muted);
+  color: var(--text-primary);
+}
+
+.btn-danger {
+  background: var(--bg-card);
+  color: var(--danger);
+  border-color: var(--danger);
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: var(--danger-soft);
+  border-color: #b91c1c;
+  color: #b91c1c;
+}
+
+.btn-sm {
+  padding: 0.375rem 0.875rem;
+  font-size: 0.8125rem;
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+}
+
+/* Поля ввода */
+.search-input,
+.input-text {
+  width: 100%;
+  padding: 0.625rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 0.9375rem;
+  font-family: inherit;
+  color: var(--text-primary);
+  background: var(--bg-card);
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.search-input::placeholder,
+.input-text::placeholder {
+  color: var(--text-muted);
+}
+
+.search-input:focus,
+.input-text:focus {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.search-input {
+  min-width: 200px;
+}
+
+/* Контейнер таблицы */
+.table-wrap {
+  background: var(--bg-card);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-md);
+  overflow: auto;
+  border: 1px solid var(--border);
+  transition: box-shadow var(--transition);
+}
+
+.table-wrap:hover {
+  box-shadow: var(--shadow-lg);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9375rem;
+}
+
+.data-table th {
+  background: var(--bg-app);
+  font-weight: 600;
+  color: var(--text-secondary);
+  text-align: left;
+  padding: 0.875rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.data-table td {
+  padding: 0.875rem 1.25rem;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-primary);
+}
+
+.data-table tbody tr {
+  transition: background var(--transition);
+}
+
+.data-table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.data-table tbody tr:hover {
+  background: var(--accent-soft);
+}
+
+.data-table .actions {
+  white-space: nowrap;
+}
+
+.data-table .actions .btn-sm + .btn-sm {
+  margin-left: 0.5rem;
+}
+
+/* Статусы */
+.status {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+
+.status-active,
+.status-completed,
+.status-received,
+.status-confirmed {
+  background: var(--accent-soft);
+  color: var(--accent-hover);
+}
+
+.status-inactive,
+.status-cancelled,
+.status-pending,
+.status-expected {
+  background: var(--bg-app);
+  color: var(--text-muted);
+}
+
+/* Страница — общий каркас */
+.page {
+  max-width: 1400px;
+  margin: 0 auto;
+  animation: pageFadeIn 0.35s ease;
+}
+
+.page-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+}
+
+.page-header h1 {
+  margin: 0;
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+}
+
+.header-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.page-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40vh;
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+@keyframes pageFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+
+================================================================================
+FILE: services/web/src/styles/forms.css
+================================================================================
+
+/* Формы — PharmOS */
+
+.form-group {
+  margin-bottom: 1.25rem;
+}
+
+.form-group label {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.form-group input,
+.form-group select,
+.form-group textarea {
+  width: 100%;
+  padding: 0.625rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 0.9375rem;
+  font-family: inherit;
+  color: var(--text-primary);
+  background: var(--bg-card);
+  transition: border-color var(--transition), box-shadow var(--transition);
+}
+
+.form-group input:focus,
+.form-group select:focus,
+.form-group textarea:focus {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.form-group select {
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2364748b' stroke-width='2'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.75rem center;
+  padding-right: 2.25rem;
+}
+
+.form-error {
+  color: var(--danger);
+  font-size: 0.875rem;
+  margin: 0 0 1rem;
+  padding: 0.5rem 0;
+}
+
+.form-actions {
+  display: flex;
+  gap: 0.75rem;
+  justify-content: flex-end;
+  margin-top: 1.5rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--border);
+}
+
+.form-actions .btn {
+  min-width: 100px;
+}
+
+/* Refreshing overlay */
+.table-refreshing {
+  position: relative;
+}
+.table-refreshing::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: rgba(255,255,255,0.5);
+  pointer-events: none;
+  z-index: 2;
+}
+.refresh-bar {
+  height: 2px;
+  background: var(--primary, #1976d2);
+  animation: refresh-pulse 1s ease-in-out infinite;
+}
+@keyframes refresh-pulse {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
+}
+
+/* Sortable th */
+th.sortable {
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+}
+th.sortable:hover {
+  background: var(--bg-secondary, #f5f5f5);
+}
+
+.form-hint {
+  margin-top: 0.35rem;
+  margin-bottom: 0;
+  font-size: 0.8125rem;
+  line-height: 1.35;
+}
+
+
+================================================================================
+FILE: services/web/src/styles/animations.css
+================================================================================
+
+/* Анимации — PharmOS */
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.35s ease forwards;
+}
+
+.animate-slide-up {
+  animation: slideUp 0.4s ease forwards;
+}
+
+.animate-scale-in {
+  animation: scaleIn 0.28s ease forwards;
+}
+
+.layout-main > * {
+  animation: fadeIn 0.3s ease;
+}
+
+.modal-overlay {
+  animation: fadeIn 0.2s ease;
+}
+
+.modal {
+  animation: scaleIn 0.25s ease;
+}
+
+.nav-link {
+  transition: background var(--transition), color var(--transition);
+}
+
+.page-header {
+  animation: slideUp 0.35s ease;
+}
+
+
+================================================================================
+FILE: services/web/src/styles/responsive.css
+================================================================================
+
+/* Общие адаптивные стили для страниц с таблицами и формами */
+
+@media (max-width: 768px) {
+  .page {
+    max-width: 100%;
+  }
+
+  .page-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+    margin-bottom: 1rem;
+  }
+
+  .page-header h1 {
+    font-size: 1.5rem;
+  }
+
+  .header-actions {
+    flex-wrap: wrap;
+  }
+
+  .search-input {
+    min-width: 0;
+    flex: 1;
+  }
+
+  .table-wrap {
+    margin: 0 -0.5rem;
+    border-radius: 6px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .data-table {
+    min-width: 600px;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: 0.5rem 0.75rem;
+    font-size: 0.9rem;
+  }
+
+  .data-table .actions {
+    white-space: nowrap;
+  }
+
+  .data-table .btn-sm {
+    padding: 0.2rem 0.4rem;
+    font-size: 0.8rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .page-header h1 {
+    font-size: 1.25rem;
+  }
+
+  .header-actions {
+    flex-direction: column;
+  }
+
+  .header-actions .search-input,
+  .header-actions .btn {
+    width: 100%;
+  }
+
+  .data-table {
+    min-width: 500px;
+  }
+
+  .form-actions {
+    flex-direction: column;
+  }
+
+  .form-actions .btn {
+    width: 100%;
+  }
+}
+
+
+================================================================================
+FILE: services/web/src/components/Layout.css
+================================================================================
+
+/* Layout — PharmOS: тёмный сайдбар + изумрудный акцент */
+
+.layout {
+  min-height: 100vh;
+  display: flex;
+  background: var(--bg-app);
+  position: relative;
+}
+
+/* Кнопка гамбургер (мобильные) */
+.layout-menu-toggle {
+  display: none;
+  position: fixed;
+  top: 1rem;
+  left: 1rem;
+  z-index: 1001;
+  width: 44px;
+  height: 44px;
+  padding: 10px;
+  background: var(--bg-sidebar);
+  color: var(--text-inverse);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: var(--radius-sm);
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  box-shadow: var(--shadow-lg);
+  transition: background var(--transition), border-color var(--transition);
+}
+
+.layout-menu-toggle:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.menu-toggle-bar {
+  display: block;
+  width: 20px;
+  height: 2px;
+  background: currentColor;
+  border-radius: 1px;
+}
+
+.layout-sidebar-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 20, 25, 0.5);
+  z-index: 999;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.layout-sidebar-backdrop.open {
+  opacity: 1;
+}
+
+/* Сайдбар */
+.layout-sidebar {
+  width: 260px;
+  min-width: 260px;
+  background: var(--bg-sidebar);
+  color: var(--text-inverse);
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  border-right: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.sidebar-title {
+  padding: 1.5rem 1.25rem;
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  color: #fff;
+}
+
+.sidebar-title span {
+  color: var(--accent);
+}
+
+.sidebar-nav {
+  flex: 1;
+  padding: 1rem 0.75rem;
+  overflow-y: auto;
+}
+
+.nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  color: rgba(255, 255, 255, 0.75);
+  text-decoration: none;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  border-radius: var(--radius-sm);
+  margin-bottom: 2px;
+}
+
+.nav-link:hover {
+  background: var(--bg-sidebar-hover);
+  color: #fff;
+}
+
+.nav-link.active {
+  background: var(--bg-sidebar-active);
+  color: var(--accent);
+}
+
+.nav-link .nav-icon {
+  width: 20px;
+  height: 20px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.1rem;
+  opacity: 0.9;
+}
+
+.sidebar-footer {
+  padding: 1.25rem 1rem;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.user-name {
+  display: block;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: #fff;
+  margin-bottom: 0.25rem;
+}
+
+.user-role {
+  display: block;
+  font-size: 0.8125rem;
+  color: rgba(255, 255, 255, 0.5);
+  margin-bottom: 0.75rem;
+}
+
+.btn-logout {
+  width: 100%;
+  padding: 0.5rem 1rem;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  color: rgba(255, 255, 255, 0.9);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: background var(--transition), border-color var(--transition);
+}
+
+.btn-logout:hover {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.layout-main {
+  flex: 1;
+  padding: 1.75rem 2rem;
+  overflow: auto;
+  min-width: 0;
+}
+
+.layout-loading {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--bg-app);
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+/* Адаптив */
+@media (max-width: 768px) {
+  .layout-menu-toggle {
+    display: flex;
+  }
+
+  .layout-sidebar-backdrop {
+    display: block;
+  }
+
+  .layout-sidebar {
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    z-index: 1000;
+    transform: translateX(-100%);
+    transition: transform 0.25s ease;
+    box-shadow: 8px 0 32px rgba(0, 0, 0, 0.3);
+  }
+
+  .layout-sidebar.open {
+    transform: translateX(0);
+  }
+
+  .layout-main {
+    padding: 1rem;
+    padding-top: 4.5rem;
+  }
+}
+
+@media (max-width: 480px) {
+  .layout-main {
+    padding: 0.875rem;
+    padding-top: 4rem;
+  }
+}
+
+
+================================================================================
+FILE: services/web/src/pages/LoginPage.css
+================================================================================
+
+/* Login — PharmOS */
+
+.login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(160deg, var(--bg-sidebar) 0%, #1a2332 50%, #0d1117 100%);
+  padding: 1.5rem;
+  position: relative;
+  overflow: hidden;
+}
+
+.login-page::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(ellipse 80% 50% at 50% -20%, rgba(16, 185, 129, 0.15), transparent);
+  pointer-events: none;
+}
+
+.login-card {
+  position: relative;
+  background: var(--bg-card);
+  padding: 2.5rem;
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  width: 100%;
+  max-width: 400px;
+  border: 1px solid var(--border);
+}
+
+.login-card h1 {
+  margin: 0 0 0.25rem;
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+}
+
+.login-card h1 span {
+  color: var(--accent);
+}
+
+.login-card .subtitle {
+  margin: 0 0 1.75rem;
+  color: var(--text-muted);
+  font-size: 0.9375rem;
+}
+
+.login-card .field {
+  margin-bottom: 1.25rem;
+}
+
+.login-card label {
+  display: block;
+  margin-bottom: 0.375rem;
+  font-weight: 600;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}
+
+.login-card input {
+  width: 100%;
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font-size: 1rem;
+  font-family: inherit;
+  color: var(--text-primary);
+  background: var(--bg-card);
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  box-sizing: border-box;
+}
+
+.login-card input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.login-card .error {
+  color: var(--danger);
+  font-size: 0.875rem;
+  margin: 0 0 1rem;
+}
+
+.login-card button {
+  width: 100%;
+  padding: 0.75rem 1.25rem;
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease, box-shadow 0.2s ease;
+  margin-top: 0.25rem;
+}
+
+.login-card button:hover:not(:disabled) {
+  background: var(--accent-hover);
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+}
+
+.login-card button:disabled {
+  opacity: 0.7;
+  cursor: not-allowed;
+}
+
+.login-card .login-link {
+  margin: 1.5rem 0 0;
+  text-align: center;
+  font-size: 0.9375rem;
+  color: var(--text-muted);
+}
+
+.login-card .login-link a {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.login-card .login-link a:hover {
+  text-decoration: underline;
+}
+
+@media (max-width: 480px) {
+  .login-page {
+    padding: 1rem;
+  }
+
+  .login-card {
+    padding: 1.75rem;
+  }
+
+  .login-card h1 {
+    font-size: 1.5rem;
+  }
+}
+
+
+================================================================================
+FILE: services/web/src/pages/HomePage.css
+================================================================================
+
+/* Home / Welcome — PharmOS */
+
+.home {
+  max-width: 720px;
+}
+
+.home h1 {
+  margin: 0 0 0.5rem;
+  font-size: 1.75rem;
+  font-weight: 700;
+  color: var(--text-primary);
+  letter-spacing: -0.02em;
+}
+
+.home-role {
+  margin: 0 0 0.5rem;
+  font-size: 1rem;
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.home-desc {
+  margin: 0 0 1.5rem;
+  color: var(--text-secondary);
+  line-height: 1.6;
+  font-size: 1rem;
+}
+
+.home-quick {
+  margin-top: 1.5rem;
+}
+
+.home-quick-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem 1.25rem;
+  background: var(--accent);
+  color: white;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  transition: background var(--transition), box-shadow var(--transition), transform var(--transition);
+}
+
+.home-quick-link:hover {
+  background: var(--accent-hover);
+  box-shadow: 0 4px 14px rgba(16, 185, 129, 0.35);
+  transform: translateY(-1px);
+}
+

@@ -1,0 +1,15 @@
+.backup-page {
+  padding: 1rem;
+  max-width: 600px;
+}
+.backup-page h1 {
+  margin-bottom: 0.5rem;
+}
+.backup-desc {
+  color: var(--text-muted, #666);
+  margin-bottom: 1.5rem;
+  line-height: 1.5;
+}
+.backup-actions {
+  margin-bottom: 1rem;
+}

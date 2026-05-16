@@ -1,0 +1,5 @@
+/* PharmaciesPage — только доп. стили (основа в ui.css) */
+.balance-table-wrap {
+  max-height: 400px;
+  overflow: auto;
+}

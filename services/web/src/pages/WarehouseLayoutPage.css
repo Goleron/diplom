@@ -1,0 +1,52 @@
+.warehouse-layout-page .warehouse-layout-header {
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.warehouse-layout-desc {
+  max-width: 52rem;
+  margin-bottom: 1.25rem;
+}
+
+.warehouse-stats-section {
+  margin-bottom: 1.5rem;
+}
+
+.warehouse-stats-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 0.5rem;
+}
+
+.warehouse-stats-head h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.warehouse-auto-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.warehouse-days-input {
+  width: 4.5rem;
+}
+
+.warehouse-layout-page .mono {
+  font-family: ui-monospace, monospace;
+  font-size: 0.85em;
+}
+
+.warehouse-layout-page .form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem 1rem;
+}
+
+.warehouse-layout-page .form-grid .full-width {
+  grid-column: 1 / -1;
+}

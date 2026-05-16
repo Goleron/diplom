@@ -1,0 +1,927 @@
+{
+  "exported_at": "2026-02-19T19:20:38.908Z",
+  "version": 1,
+  "data": {
+    "roles": [
+      {
+        "id": 1,
+        "slug": "admin",
+        "name": "Администратор",
+        "description": "Полный доступ",
+        "created_at": "2026-02-09T19:30:56.525Z"
+      },
+      {
+        "id": 2,
+        "slug": "manager",
+        "name": "Менеджер",
+        "description": "Управление аптеками, закупками, отчёты",
+        "created_at": "2026-02-09T19:30:56.525Z"
+      },
+      {
+        "id": 3,
+        "slug": "pharmacist",
+        "name": "Фармацевт",
+        "description": "Продажи, касса, смена в аптеке",
+        "created_at": "2026-02-09T19:30:56.525Z"
+      },
+      {
+        "id": 4,
+        "slug": "provisor",
+        "name": "Провизор",
+        "description": "Провизор аптеки",
+        "created_at": "2026-02-09T19:30:56.525Z"
+      },
+      {
+        "id": 5,
+        "slug": "senior_provisor",
+        "name": "Старший провизор",
+        "description": "Провизор с расширенными правами в аптеке",
+        "created_at": "2026-02-18T14:47:28.242Z"
+      },
+      {
+        "id": 6,
+        "slug": "cashier",
+        "name": "Кассир",
+        "description": "Касса, продажи в рамках смены",
+        "created_at": "2026-02-18T14:47:28.242Z"
+      },
+      {
+        "id": 7,
+        "slug": "rga",
+        "name": "РГА (руководитель группы аптек)",
+        "description": "Управление группой аптек, смены, отчёты по группе",
+        "created_at": "2026-02-18T14:47:28.242Z"
+      },
+      {
+        "id": 8,
+        "slug": "analyst",
+        "name": "Аналитик",
+        "description": "Отчёты, аналитика, графики",
+        "created_at": "2026-02-19T19:04:00.109Z"
+      }
+    ],
+    "users": [
+      {
+        "id": "1",
+        "email": "admin@pharmacy.local",
+        "full_name": "Администратор",
+        "role_id": 1,
+        "is_active": true,
+        "created_at": "2026-02-17T17:55:10.825Z",
+        "updated_at": "2026-02-19T19:15:59.438Z"
+      },
+      {
+        "id": "2",
+        "email": "manager@pharmacy.local",
+        "full_name": "Иванова Мария Сергеевна",
+        "role_id": 2,
+        "is_active": true,
+        "created_at": "2026-02-18T14:56:53.751Z",
+        "updated_at": "2026-02-18T17:37:50.144Z"
+      },
+      {
+        "id": "3",
+        "email": "pharmacist@pharmacy.local",
+        "full_name": "Смирнова Анна Петровна",
+        "role_id": 3,
+        "is_active": true,
+        "created_at": "2026-02-18T14:56:53.751Z",
+        "updated_at": "2026-02-18T17:03:29.510Z"
+      },
+      {
+        "id": "4",
+        "email": "provisor@pharmacy.local",
+        "full_name": "Козлов Дмитрий Александрович",
+        "role_id": 4,
+        "is_active": true,
+        "created_at": "2026-02-18T14:56:53.751Z",
+        "updated_at": "2026-02-18T20:32:34.520Z"
+      },
+      {
+        "id": "5",
+        "email": "senior@pharmacy.local",
+        "full_name": "Волкова Елена Викторовна",
+        "role_id": 5,
+        "is_active": true,
+        "created_at": "2026-02-18T14:56:53.751Z",
+        "updated_at": "2026-02-18T20:18:19.722Z"
+      },
+      {
+        "id": "6",
+        "email": "rga@pharmacy.local",
+        "full_name": "Новиков Сергей Иванович",
+        "role_id": 7,
+        "is_active": true,
+        "created_at": "2026-02-18T14:56:53.751Z",
+        "updated_at": "2026-02-18T19:37:56.481Z"
+      },
+      {
+        "id": "7",
+        "email": "cashier@pharmacy.local",
+        "full_name": "Петрова Ольга Николаевна",
+        "role_id": 6,
+        "is_active": true,
+        "created_at": "2026-02-18T14:56:53.751Z",
+        "updated_at": "2026-02-18T19:36:52.366Z"
+      },
+      {
+        "id": "8",
+        "email": "analyst@pharmacy.local",
+        "full_name": "Петров Алексей Иванович",
+        "role_id": 8,
+        "is_active": true,
+        "created_at": "2026-02-19T19:04:00.109Z",
+        "updated_at": "2026-02-19T19:04:00.109Z"
+      }
+    ],
+    "pharmacies": [
+      {
+        "id": "1",
+        "name": "Аптека №1 Центральная",
+        "address": "ул. Ленина, 10",
+        "city": "Москва",
+        "phone": "+7 (495) 111-22-33",
+        "status": "active",
+        "working_hours": "8:00–22:00",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      },
+      {
+        "id": "2",
+        "name": "Аптека №2 Южная",
+        "address": "пр. Мира, 45",
+        "city": "Москва",
+        "phone": "+7 (495) 222-33-44",
+        "status": "active",
+        "working_hours": "9:00–21:00",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      },
+      {
+        "id": "3",
+        "name": "Аптека №3 Северная",
+        "address": "ул. Гагарина, 7",
+        "city": "Санкт-Петербург",
+        "phone": "+7 (812) 333-44-55",
+        "status": "active",
+        "working_hours": "8:00–20:00",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      }
+    ],
+    "products": [
+      {
+        "id": "1",
+        "name": "Парацетамол 500мг №20",
+        "barcode": "4607011411234",
+        "unit": "упак.",
+        "default_price": "89.90",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      },
+      {
+        "id": "2",
+        "name": "Ибупрофен 200мг №20",
+        "barcode": "4607011411235",
+        "unit": "упак.",
+        "default_price": "120.00",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      },
+      {
+        "id": "3",
+        "name": "Аспирин кардио 100мг №28",
+        "barcode": "4607011411236",
+        "unit": "упак.",
+        "default_price": "185.50",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      },
+      {
+        "id": "4",
+        "name": "Но-шпа 40мг №24",
+        "barcode": "4607011411237",
+        "unit": "упак.",
+        "default_price": "245.00",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      },
+      {
+        "id": "5",
+        "name": "Активированный уголь №10",
+        "barcode": "4607011411238",
+        "unit": "уп.",
+        "default_price": "45.00",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      },
+      {
+        "id": "6",
+        "name": "Називин 0,05% 10мл",
+        "barcode": "4607011411239",
+        "unit": "фл.",
+        "default_price": "156.00",
+        "created_at": "2026-02-19T19:04:17.104Z",
+        "updated_at": "2026-02-19T19:04:17.104Z"
+      },
+      {
+        "id": "7",
+        "name": "Нурофен 200мг №20",
+        "barcode": "4607011411240",
+        "unit": "упак.",
+        "default_price": "198.00",
+        "created_at": "2026-02-19T19:04:17.104Z",
+        "updated_at": "2026-02-19T19:04:17.104Z"
+      },
+      {
+        "id": "8",
+        "name": "Смекта №10",
+        "barcode": "4607011411241",
+        "unit": "уп.",
+        "default_price": "142.00",
+        "created_at": "2026-02-19T19:04:17.104Z",
+        "updated_at": "2026-02-19T19:04:17.104Z"
+      },
+      {
+        "id": "9",
+        "name": "Линекс №16",
+        "barcode": "4607011411242",
+        "unit": "капс.",
+        "default_price": "289.00",
+        "created_at": "2026-02-19T19:04:17.104Z",
+        "updated_at": "2026-02-19T19:04:17.104Z"
+      }
+    ],
+    "clients": [
+      {
+        "id": "1",
+        "full_name": "Дал Дал Ушел",
+        "phone": "+7 999 111-22-33",
+        "email": "dhsjkfhjkhfiuhuihfreui@mail.com",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-18T17:10:17.764Z"
+      },
+      {
+        "id": "2",
+        "full_name": "Синдзи Икари Гендеров",
+        "phone": "+7 999 222-33-44",
+        "email": "gjijehdjkvfh@jfekcjlksdz.ru",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-18T17:11:18.843Z"
+      },
+      {
+        "id": "3",
+        "full_name": "Карамурза Джек Лолкекович ",
+        "phone": "+799999999999",
+        "email": "iduoi@mail.ru",
+        "created_at": "2026-02-18T17:09:30.703Z",
+        "updated_at": "2026-02-18T17:09:30.703Z"
+      },
+      {
+        "id": "4",
+        "full_name": "Сидорова Елена Викторовна",
+        "phone": "+7 999 444-55-66",
+        "email": "sidorova@example.com",
+        "created_at": "2026-02-19T19:04:17.104Z",
+        "updated_at": "2026-02-19T19:04:17.104Z"
+      },
+      {
+        "id": "5",
+        "full_name": "Николаев Олег Петрович",
+        "phone": "+7 999 555-66-77",
+        "email": null,
+        "created_at": "2026-02-19T19:04:17.104Z",
+        "updated_at": "2026-02-19T19:04:17.104Z"
+      },
+      {
+        "id": "6",
+        "full_name": "Федорова Татьяна Ивановна",
+        "phone": "+7 999 666-77-88",
+        "email": "fedorova@mail.ru",
+        "created_at": "2026-02-19T19:04:17.104Z",
+        "updated_at": "2026-02-19T19:04:17.104Z"
+      },
+      {
+        "id": "7",
+        "full_name": "Морозов Андрей Сергеевич",
+        "phone": "+7 999 777-88-99",
+        "email": "morozov@example.com",
+        "created_at": "2026-02-19T19:04:17.104Z",
+        "updated_at": "2026-02-19T19:04:17.104Z"
+      },
+      {
+        "id": "8",
+        "full_name": "Волкова Наталья Александровна",
+        "phone": "+7 999 888-99-00",
+        "email": null,
+        "created_at": "2026-02-19T19:04:17.104Z",
+        "updated_at": "2026-02-19T19:04:17.104Z"
+      }
+    ],
+    "employees": [
+      {
+        "id": "1",
+        "full_name": "Смирнова Анна Петровна",
+        "role_slug": "pharmacist",
+        "phone": "+7 999 333-11-11",
+        "is_active": true,
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      },
+      {
+        "id": "2",
+        "full_name": "Козлов Дмитрий Андреевич",
+        "role_slug": "provisor",
+        "phone": "+7 999 333-22-22",
+        "is_active": true,
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      },
+      {
+        "id": "3",
+        "full_name": "Руководителев Павел Геннадьевич",
+        "role_slug": "rga",
+        "phone": "+7 999 555-00-00",
+        "is_active": true,
+        "created_at": "2026-02-18T16:38:15.249Z",
+        "updated_at": "2026-02-18T16:38:15.249Z"
+      },
+      {
+        "id": "4",
+        "full_name": "Кассирова Ирина Олеговна",
+        "role_slug": "cashier",
+        "phone": "+7 999 444-00-00",
+        "is_active": true,
+        "created_at": "2026-02-18T16:38:15.249Z",
+        "updated_at": "2026-02-18T16:38:15.249Z"
+      }
+    ],
+    "pharmacy_employees": [
+      {
+        "pharmacy_id": "1",
+        "employee_id": "1"
+      },
+      {
+        "pharmacy_id": "1",
+        "employee_id": "2"
+      },
+      {
+        "pharmacy_id": "1",
+        "employee_id": "3"
+      },
+      {
+        "pharmacy_id": "1",
+        "employee_id": "4"
+      },
+      {
+        "pharmacy_id": "2",
+        "employee_id": "1"
+      },
+      {
+        "pharmacy_id": "2",
+        "employee_id": "2"
+      },
+      {
+        "pharmacy_id": "2",
+        "employee_id": "3"
+      },
+      {
+        "pharmacy_id": "2",
+        "employee_id": "4"
+      },
+      {
+        "pharmacy_id": "3",
+        "employee_id": "2"
+      }
+    ],
+    "suppliers": [
+      {
+        "id": "1",
+        "name": "ООО ФармаСнаб",
+        "inn": "7707123456",
+        "phone": "+7 (495) 111-00-00",
+        "contact_name": "Иванов С.И.",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      },
+      {
+        "id": "2",
+        "name": "ЗАО МедТех",
+        "inn": "7715987654",
+        "phone": "+7 (495) 222-00-00",
+        "contact_name": "Петрова М.А.",
+        "created_at": "2026-02-17T18:28:42.118Z",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      }
+    ],
+    "orders": [
+      {
+        "id": "1",
+        "pharmacy_id": "1",
+        "client_id": "1",
+        "user_id": "1",
+        "total": "4945.00",
+        "status": "cancelled",
+        "created_at": "2026-02-18T12:24:27.810Z",
+        "updated_at": "2026-02-18T17:04:31.598Z"
+      },
+      {
+        "id": "2",
+        "pharmacy_id": "1",
+        "client_id": "1",
+        "user_id": "1",
+        "total": "840.00",
+        "status": "cancelled",
+        "created_at": "2026-02-18T14:32:10.204Z",
+        "updated_at": "2026-02-18T17:04:26.196Z"
+      },
+      {
+        "id": "3",
+        "pharmacy_id": "1",
+        "client_id": "1",
+        "user_id": "2",
+        "total": "405.00",
+        "status": "completed",
+        "created_at": "2026-02-18T17:05:49.719Z",
+        "updated_at": "2026-02-18T17:05:49.719Z"
+      },
+      {
+        "id": "4",
+        "pharmacy_id": "2",
+        "client_id": "2",
+        "user_id": "2",
+        "total": "899.00",
+        "status": "completed",
+        "created_at": "2026-02-18T17:06:22.991Z",
+        "updated_at": "2026-02-18T17:06:22.991Z"
+      },
+      {
+        "id": "5",
+        "pharmacy_id": "2",
+        "client_id": "2",
+        "user_id": "2",
+        "total": "2597.00",
+        "status": "completed",
+        "created_at": "2026-02-18T17:06:44.505Z",
+        "updated_at": "2026-02-18T17:06:44.505Z"
+      },
+      {
+        "id": "6",
+        "pharmacy_id": "1",
+        "client_id": "1",
+        "user_id": "2",
+        "total": "45.00",
+        "status": "completed",
+        "created_at": "2026-02-18T17:07:28.221Z",
+        "updated_at": "2026-02-18T17:07:28.221Z"
+      },
+      {
+        "id": "7",
+        "pharmacy_id": "2",
+        "client_id": "2",
+        "user_id": "2",
+        "total": "2205.00",
+        "status": "completed",
+        "created_at": "2026-02-18T17:07:45.231Z",
+        "updated_at": "2026-02-18T17:07:45.231Z"
+      },
+      {
+        "id": "8",
+        "pharmacy_id": "3",
+        "client_id": "1",
+        "user_id": "2",
+        "total": "185.50",
+        "status": "completed",
+        "created_at": "2026-02-18T17:08:00.522Z",
+        "updated_at": "2026-02-18T17:08:00.522Z"
+      }
+    ],
+    "order_items": [
+      {
+        "id": "1",
+        "order_id": "1",
+        "product_id": "5",
+        "quantity": 10,
+        "price": "45.00"
+      },
+      {
+        "id": "2",
+        "order_id": "1",
+        "product_id": "1",
+        "quantity": 50,
+        "price": "89.90"
+      },
+      {
+        "id": "3",
+        "order_id": "2",
+        "product_id": "2",
+        "quantity": 7,
+        "price": "120.00"
+      },
+      {
+        "id": "4",
+        "order_id": "3",
+        "product_id": "5",
+        "quantity": 9,
+        "price": "45.00"
+      },
+      {
+        "id": "5",
+        "order_id": "4",
+        "product_id": "1",
+        "quantity": 10,
+        "price": "89.90"
+      },
+      {
+        "id": "6",
+        "order_id": "5",
+        "product_id": "3",
+        "quantity": 14,
+        "price": "185.50"
+      },
+      {
+        "id": "7",
+        "order_id": "6",
+        "product_id": "5",
+        "quantity": 1,
+        "price": "45.00"
+      },
+      {
+        "id": "8",
+        "order_id": "7",
+        "product_id": "4",
+        "quantity": 9,
+        "price": "245.00"
+      },
+      {
+        "id": "9",
+        "order_id": "8",
+        "product_id": "3",
+        "quantity": 1,
+        "price": "185.50"
+      }
+    ],
+    "purchase_orders": [
+      {
+        "id": "1",
+        "supplier_id": "1",
+        "order_date": "2026-02-12T21:00:00.000Z",
+        "total": "39540.00",
+        "status": "delivered",
+        "created_at": "2026-02-18T16:38:15.249Z",
+        "updated_at": "2026-02-18T16:38:15.249Z"
+      },
+      {
+        "id": "2",
+        "supplier_id": "1",
+        "order_date": "2026-02-17T21:00:00.000Z",
+        "total": "14500.00",
+        "status": "confirmed",
+        "created_at": "2026-02-18T16:38:15.249Z",
+        "updated_at": "2026-02-18T16:38:15.249Z"
+      },
+      {
+        "id": "3",
+        "supplier_id": "2",
+        "order_date": "2026-02-17T21:00:00.000Z",
+        "total": "209.90",
+        "status": "confirmed",
+        "created_at": "2026-02-18T17:11:47.710Z",
+        "updated_at": "2026-02-18T17:13:15.832Z"
+      }
+    ],
+    "purchase_order_items": [
+      {
+        "id": "1",
+        "purchase_order_id": "1",
+        "product_id": "1",
+        "quantity": 100,
+        "price": "89.90"
+      },
+      {
+        "id": "2",
+        "purchase_order_id": "1",
+        "product_id": "2",
+        "quantity": 100,
+        "price": "120.00"
+      },
+      {
+        "id": "3",
+        "purchase_order_id": "1",
+        "product_id": "3",
+        "quantity": 100,
+        "price": "185.50"
+      },
+      {
+        "id": "4",
+        "purchase_order_id": "2",
+        "product_id": "4",
+        "quantity": 50,
+        "price": "245.00"
+      },
+      {
+        "id": "5",
+        "purchase_order_id": "2",
+        "product_id": "5",
+        "quantity": 50,
+        "price": "45.00"
+      },
+      {
+        "id": "6",
+        "purchase_order_id": "3",
+        "product_id": "2",
+        "quantity": 1,
+        "price": "120.00"
+      },
+      {
+        "id": "7",
+        "purchase_order_id": "3",
+        "product_id": "1",
+        "quantity": 1,
+        "price": "89.90"
+      }
+    ],
+    "deliveries": [
+      {
+        "id": "1",
+        "purchase_order_id": "1",
+        "received_at": "2026-02-15T16:38:15.249Z",
+        "status": "received",
+        "created_at": "2026-02-18T16:38:15.249Z",
+        "pharmacy_id": "1"
+      },
+      {
+        "id": "2",
+        "purchase_order_id": "2",
+        "received_at": null,
+        "status": "expected",
+        "created_at": "2026-02-18T16:38:15.249Z",
+        "pharmacy_id": "2"
+      },
+      {
+        "id": "3",
+        "purchase_order_id": "2",
+        "received_at": null,
+        "status": "expected",
+        "created_at": "2026-02-18T16:38:15.249Z",
+        "pharmacy_id": "1"
+      }
+    ],
+    "shifts": [
+      {
+        "id": "1",
+        "pharmacy_id": "1",
+        "started_at": "2026-02-18T12:25:01.350Z",
+        "ended_at": null,
+        "created_at": "2026-02-18T12:25:01.352Z"
+      },
+      {
+        "id": "2",
+        "pharmacy_id": "1",
+        "started_at": "2026-02-17T05:00:00.000Z",
+        "ended_at": "2026-02-17T17:00:00.000Z",
+        "created_at": "2026-02-18T16:38:15.249Z"
+      }
+    ],
+    "shift_employees": [
+      {
+        "id": "3",
+        "shift_id": "1",
+        "employee_id": "2",
+        "started_at": "2026-02-18T16:38:15.249Z",
+        "left_at": null
+      },
+      {
+        "id": "5",
+        "shift_id": "1",
+        "employee_id": "3",
+        "started_at": "2026-02-18T17:12:17.097Z",
+        "left_at": null
+      },
+      {
+        "id": "4",
+        "shift_id": "1",
+        "employee_id": "4",
+        "started_at": "2026-02-18T17:03:56.139Z",
+        "left_at": null
+      },
+      {
+        "id": "2",
+        "shift_id": "2",
+        "employee_id": "1",
+        "started_at": "2026-02-17T05:00:00.000Z",
+        "left_at": "2026-02-17T17:00:00.000Z"
+      },
+      {
+        "id": "1",
+        "shift_id": "2",
+        "employee_id": "2",
+        "started_at": "2026-02-17T05:00:00.000Z",
+        "left_at": "2026-02-17T17:00:00.000Z"
+      }
+    ],
+    "encashments": [
+      {
+        "id": "1",
+        "pharmacy_id": "1",
+        "user_id": "1",
+        "amount": "1000.00",
+        "comment": "test",
+        "created_at": "2026-02-18T12:25:16.940Z"
+      },
+      {
+        "id": "2",
+        "pharmacy_id": "2",
+        "user_id": "1",
+        "amount": "19000.00",
+        "comment": "Тестовая инкассация",
+        "created_at": "2026-02-18T16:38:15.249Z"
+      },
+      {
+        "id": "3",
+        "pharmacy_id": "3",
+        "user_id": "1",
+        "amount": "21000.00",
+        "comment": "Тестовая инкассация",
+        "created_at": "2026-02-18T16:38:15.249Z"
+      },
+      {
+        "id": "4",
+        "pharmacy_id": "1",
+        "user_id": "1",
+        "amount": "12000.00",
+        "comment": "Инкассация за прошлую неделю",
+        "created_at": "2026-02-18T16:38:15.249Z"
+      },
+      {
+        "id": "5",
+        "pharmacy_id": "1",
+        "user_id": "2",
+        "amount": "10000.00",
+        "comment": "приколы",
+        "created_at": "2026-02-18T17:39:31.652Z"
+      },
+      {
+        "id": "6",
+        "pharmacy_id": "3",
+        "user_id": "1",
+        "amount": "4000.00",
+        "comment": "попытка инкассации ",
+        "created_at": "2026-02-19T19:20:18.436Z"
+      }
+    ],
+    "inventory_snapshots": [
+      {
+        "id": "1",
+        "pharmacy_id": "1",
+        "created_at": "2026-02-18T08:36:14.857Z",
+        "created_by": "1"
+      }
+    ],
+    "inventory_snapshot_items": [
+      {
+        "id": "1",
+        "snapshot_id": "1",
+        "product_id": "1",
+        "system_qty": 61,
+        "fact_qty": 62
+      },
+      {
+        "id": "2",
+        "snapshot_id": "1",
+        "product_id": "2",
+        "system_qty": 62,
+        "fact_qty": 62
+      },
+      {
+        "id": "3",
+        "snapshot_id": "1",
+        "product_id": "3",
+        "system_qty": 63,
+        "fact_qty": 63
+      },
+      {
+        "id": "4",
+        "snapshot_id": "1",
+        "product_id": "4",
+        "system_qty": 64,
+        "fact_qty": 61
+      },
+      {
+        "id": "5",
+        "snapshot_id": "1",
+        "product_id": "5",
+        "system_qty": 65,
+        "fact_qty": 15
+      }
+    ],
+    "pharmacy_product_balance": [
+      {
+        "pharmacy_id": "1",
+        "product_id": "1",
+        "quantity": 61,
+        "shelf": "A-2",
+        "updated_at": "2026-02-18T17:04:31.598Z"
+      },
+      {
+        "pharmacy_id": "1",
+        "product_id": "2",
+        "quantity": 62,
+        "shelf": "A-3",
+        "updated_at": "2026-02-18T17:04:26.196Z"
+      },
+      {
+        "pharmacy_id": "1",
+        "product_id": "3",
+        "quantity": 63,
+        "shelf": "A-4",
+        "updated_at": "2026-02-18T08:36:25.761Z"
+      },
+      {
+        "pharmacy_id": "1",
+        "product_id": "4",
+        "quantity": 64,
+        "shelf": "A-5",
+        "updated_at": "2026-02-18T08:36:25.761Z"
+      },
+      {
+        "pharmacy_id": "1",
+        "product_id": "5",
+        "quantity": 55,
+        "shelf": "A-1",
+        "updated_at": "2026-02-18T17:07:28.221Z"
+      },
+      {
+        "pharmacy_id": "2",
+        "product_id": "1",
+        "quantity": 61,
+        "shelf": "A-2",
+        "updated_at": "2026-02-18T17:06:22.991Z"
+      },
+      {
+        "pharmacy_id": "2",
+        "product_id": "2",
+        "quantity": 72,
+        "shelf": "A-3",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      },
+      {
+        "pharmacy_id": "2",
+        "product_id": "3",
+        "quantity": 59,
+        "shelf": "A-4",
+        "updated_at": "2026-02-18T17:06:44.505Z"
+      },
+      {
+        "pharmacy_id": "2",
+        "product_id": "4",
+        "quantity": 65,
+        "shelf": "A-5",
+        "updated_at": "2026-02-18T17:07:45.231Z"
+      },
+      {
+        "pharmacy_id": "2",
+        "product_id": "5",
+        "quantity": 75,
+        "shelf": "A-1",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      },
+      {
+        "pharmacy_id": "3",
+        "product_id": "1",
+        "quantity": 81,
+        "shelf": "A-2",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      },
+      {
+        "pharmacy_id": "3",
+        "product_id": "2",
+        "quantity": 82,
+        "shelf": "A-3",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      },
+      {
+        "pharmacy_id": "3",
+        "product_id": "3",
+        "quantity": 82,
+        "shelf": "A-4",
+        "updated_at": "2026-02-18T17:08:00.522Z"
+      },
+      {
+        "pharmacy_id": "3",
+        "product_id": "4",
+        "quantity": 84,
+        "shelf": "A-5",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      },
+      {
+        "pharmacy_id": "3",
+        "product_id": "5",
+        "quantity": 85,
+        "shelf": "A-1",
+        "updated_at": "2026-02-17T18:28:42.118Z"
+      }
+    ],
+    "pharmacy_plans": []
+  }
+}

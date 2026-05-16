@@ -1,0 +1,2 @@
+.users-admin-page .status-active { color: var(--success, #059669); }
+.users-admin-page .status-inactive { color: var(--text-muted, #666); }

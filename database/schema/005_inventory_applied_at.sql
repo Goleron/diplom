@@ -1,0 +1,2 @@
+ALTER TABLE inventory_snapshots
+  ADD COLUMN IF NOT EXISTS applied_at TIMESTAMPTZ DEFAULT NULL;
