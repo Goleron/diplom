@@ -6,4 +6,5 @@ RUN npm ci --omit=dev && npm cache clean --force
 COPY run-migrations.js run-seeds.js ./
 COPY schema ./schema/
 COPY seed ./seed/
-CMD ["node", "run-migrations.js"]
+# Сиды создают admin@pharmacy.local и тестовых пользователей (см. database/seed/)
+CMD ["sh", "-c", "node run-migrations.js && node run-seeds.js"]
