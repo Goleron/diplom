@@ -29,7 +29,7 @@ services:
   logic:
     build:
       context: ./services/logic
-      dockerfile: docker/Dockerfile.logic
+      dockerfile: ../../docker/Dockerfile.logic
     environment:
       NODE_ENV: production
       PORT: 3001
@@ -45,7 +45,7 @@ services:
   api:
     build:
       context: ./services/api
-      dockerfile: docker/Dockerfile.api
+      dockerfile: ../../docker/Dockerfile.api
     environment:
       NODE_ENV: production
       PORT: 3000
@@ -59,7 +59,7 @@ services:
   web:
     build:
       context: ./services/web
-      dockerfile: docker/Dockerfile.web
+      dockerfile: ../../docker/Dockerfile.web
       args:
         VITE_API_URL: ""
     ports:
